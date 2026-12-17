@@ -297,6 +297,8 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
             if not finish and reset_requested():
                 continue
             desktop.show(label + (' · stopped' if finish else ''), answer, stop=not finish)
+            if not demo and not mock and not desktop.stopped:
+                desktop.mirror_reply(answer)
             if answered and not desktop.stopped:
                 watch.delete_answered()
             print('Processed',count,'of',limit,flush=True)

@@ -41,6 +41,8 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(study, 'RESET', Path(tmp
                     [b'stem', b'options', b'why'], [b'new']]
     # Reset during the fourth request suppresses its stale reply and preserves the file.
     assert watcher.return_value.delete_answered.call_count == 2
+    assert [call.args[0] for call in ui.mirror_reply.call_args_list] == [
+        study.GUIDANCE['MISSING_CONTEXT'], 'B. Paris', 'Hello']
     assert all(call.args[1] != 'Because...' for call in ui.show.call_args_list)
     assert not study.RESET.exists()
 print('PASS memory bounds, multipart, retries, follow-ups and reset')

@@ -13,7 +13,10 @@ sample = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQ
 
 class Console:
     stopped = False
-    def __init__(self): self.messages = []
+    def __init__(self):
+        self.messages = []
+        self.terminal = []
+    def mirror_reply(self, text): self.terminal.append(text)
     def show(self,title,msg,stop=True): self.messages.append(msg)
     def wait(self,n):
         if n<1: __import__('time').sleep(.07)
@@ -76,6 +79,7 @@ def test_requests(folder):
         threading.Timer(.2,(folder/'Screenshot local.png').write_bytes,args=(sample,)).start()
         study.session(folder,ui,None,duration=2,limit=1)
         assert 'Nothing uploaded' in ui.messages[-1] and mock.call_count==2
+        assert ui.terminal == [ui.messages[-3]]
         ui.stopped=True
         study.session(folder,ui,'FAKE_KEY',duration=2)
         assert mock.call_count==2

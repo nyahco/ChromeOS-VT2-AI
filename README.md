@@ -1,5 +1,7 @@
 # StudySnap for ChromeOS
 
+Live replies also print in the signed-in VT-2 shell. No answer log is created. If VT-2 is logged out or unavailable, notifications still work. Resetting the conversation leaves previous terminal output visible.
+
 Native sessions keep up to five previous screenshots (8 MiB total) and their replies in RAM. Each request resends this context to Gemini, which may increase charges. Send related parts in order. A “Got this part” reply keeps the partial screenshot in context and leaves its file on disk. Answered files may be deleted while their session copies remain in RAM.
 
 Tap **Reset conversation** on an active notification or use `bash ~/snap --reset`. Wait for “Conversation cleared” before switching topics. This drops conversation history and pending retries without renewing the session limits. It does not recall requests already sent, remove local files or erase provider records. Ending the session also clears memory.

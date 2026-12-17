@@ -5,6 +5,7 @@ import ctypes as c
 import os
 import secrets
 import select
+import stat
 import time
 
 P, U, S = c.c_void_p, c.c_uint32, c.c_char_p
@@ -46,6 +47,26 @@ def clean(text, limit):
 
 
 class Desktop:
+    @staticmethod
+    def mirror_reply(text):
+        """Write output only to the signed-in user's second frecon console."""
+        try:
+            target = os.readlink('/run/frecon/vt1')
+            if not target.startswith('/dev/pts/') or not target[9:].isdigit():
+                return False
+            fd = os.open(target, os.O_WRONLY | os.O_NOCTTY | os.O_NONBLOCK | os.O_NOFOLLOW)
+            try:
+                info = os.fstat(fd)
+                if not stat.S_ISCHR(info.st_mode) or info.st_uid != os.getuid() or not os.isatty(fd):
+                    return False
+                safe = ''.join(ch if ch.isprintable() or ch == '\n' else ' ' for ch in text[:2048])
+                message = ('\n[StudySnap] ' + safe.strip() + '\n').encode('utf-8')
+                return os.write(fd, message) == len(message)
+            finally:
+                os.close(fd)
+        except OSError:
+            return False
+
     def __init__(self):
         self.lib = c.CDLL("libwayland-client.so.0", use_errno=True)
         def fn(name, ret, *args):
