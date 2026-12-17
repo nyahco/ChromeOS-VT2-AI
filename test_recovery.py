@@ -64,3 +64,44 @@ with patch.object(study.time, 'sleep') as sleep, patch('urllib.request.build_ope
     assert '503' in study.check_key('fake')
     assert [c.args[0] for c in sleep.call_args_list] == [3, 6]
 print('PASS cleanup, recovery, repeated 503, limit, expiry, stop and model check')
+
+
+def check_deletion(results, *, keep=True, changed=False, failed_ui=False, demo=False):
+    with TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        old = folder / 'Screenshot existing.png'
+        old.write_bytes(data)
+        shot = folder / 'Screenshot new.png'
+        ui = Mock(stopped=False)
+        def show(title, body, stop=True):
+            if not shot.exists() and ui.show.call_count == 1:
+                shot.write_bytes(data)
+                return
+            assert shot.read_bytes() == data
+            if changed:
+                shot.unlink()
+                shot.write_bytes(b'replacement')
+            if failed_ui:
+                raise RuntimeError('notification failed')
+        ui.show.side_effect = show
+        with patch.object(study, 'generate', side_effect=results) as generate:
+            try:
+                study.session(folder, ui, None if demo else 'fake', duration=2, limit=len(results))
+            except RuntimeError as exc:
+                assert failed_ui and str(exc) == 'notification failed'
+            assert generate.call_count == (0 if demo else len(results))
+        assert old.read_bytes() == data
+        assert shot.exists() == keep
+        if changed:
+            assert shot.read_bytes() == b'replacement'
+
+
+check_deletion(['B. Paris'], keep=False)
+check_deletion([busy(), 'B. Paris'], keep=False)
+check_deletion([busy()])
+check_deletion([study.NO_ANSWER])
+check_deletion(['Clearer crop needed.'])
+check_deletion(['ok'], changed=True)
+check_deletion(['ok'], failed_ui=True)
+check_deletion(['ok'], demo=True)
+print('PASS automatic deletion after notification, retries and preservation cases')
