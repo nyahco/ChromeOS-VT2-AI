@@ -1,0 +1,135 @@
+"""Small ChromeOS Exo client. No privileges, browser or D-Bus daemon required.
+Protocol: chromiumos/platform2/vm_tools/notificationd/protocol/notification-shell-unstable-v1.xml
+"""
+import ctypes as c
+import os
+import secrets
+import select
+import time
+
+P, U, S = c.c_void_p, c.c_uint32, c.c_char_p
+
+
+class Message(c.Structure):
+    _fields_ = [('name', S), ('signature', S), ('types', P)]
+
+
+class Interface(c.Structure):
+    _fields_ = [('name', S), ('version', c.c_int), ('method_count', c.c_int),
+                ('methods', c.POINTER(Message)), ('event_count', c.c_int),
+                ('events', c.POINTER(Message))]
+
+
+class Array(c.Structure):
+    _fields_ = [('size', c.c_size_t), ('alloc', c.c_size_t), ('data', P)]
+
+
+EMPTY = (P * 6)()
+NOTE = Interface(
+    b'zcr_notification_shell_notification_v1', 1, 2,
+    (Message * 2)(Message(b'destroy', b'', None), Message(b'close', b'', None)), 2,
+    (Message * 2)(Message(b'closed', b'u', c.addressof(EMPTY)),
+                  Message(b'clicked', b'i', c.addressof(EMPTY))))
+TYPES = (P * 6)(c.addressof(NOTE))
+SHELL = Interface(
+    b'zcr_notification_shell_v1', 1, 1,
+    (Message * 1)(Message(b'create_notification', b'nssssa', c.addressof(TYPES))), 0, None)
+
+
+def listener(*funcs):
+    return (P * len(funcs))(*(c.cast(f, P) for f in funcs))
+
+
+def clean(text, limit):
+    line = ' '.join(text.replace('\0', '').split())
+    return (line[:limit-1] + '…') if len(line) > limit else line
+
+
+class Desktop:
+    def __init__(self):
+        self.lib = c.CDLL("libwayland-client.so.0", use_errno=True)
+        def fn(name, ret, *args):
+            f = getattr(self.lib, 'wl_' + name)
+            f.argtypes, f.restype = args, ret
+            return f
+
+        self.rt = fn('display_roundtrip', c.c_int, P)
+        self.disconnect = fn('display_disconnect', None, P)
+        self.send = fn('proxy_marshal_flags', P, P, U, P, U, U)
+        self.listen = fn('proxy_add_listener', c.c_int, P, P, P)
+        self.dispatch = fn('display_dispatch', c.c_int, P)
+        self.d = fn('display_connect', P, S)(b'/run/chrome/wayland-0')
+        if not self.d:
+            raise RuntimeError('Cannot reach the ChromeOS display. Sign in before starting.')
+        self.fd = fn('display_get_fd', c.c_int, P)(self.d)
+        reg = self.send(self.d, 1, c.byref(c.c_byte.in_dll(self.lib, 'wl_registry_interface')), 1, 0, P())
+        self.notifications = {}
+        self.stopped = False
+        found = []
+
+        @c.CFUNCTYPE(None, P, P, U, S, U)
+        def add(data, registry, number, name, version):
+            if name == SHELL.name:
+                found.append(number)
+
+        @c.CFUNCTYPE(None, P, P, U)
+        def remove(*_):
+            pass
+
+        @c.CFUNCTYPE(None, P, P, U)
+        def closed(data, note, by_user):
+            self.notifications.pop(note, None)
+
+        @c.CFUNCTYPE(None, P, P, c.c_int32)
+        def clicked(data, note, index):
+            if self.notifications.get(note) and index == 0:
+                self.stopped = True
+
+        self.callbacks = (add, remove, closed, clicked)
+        self.registry_events = listener(add, remove)
+        self.note_events = listener(closed, clicked)
+        if self.listen(reg, self.registry_events, None) < 0:
+            raise RuntimeError('Could not attach the Wayland listener.')
+        self.sync()
+        if not found:
+            raise RuntimeError('The desktop does not provide notification support.')
+        self.shell = self.send(reg, 0, c.byref(SHELL), 1, 0, U(found[0]), S(SHELL.name), U(1), P())
+        if not self.shell:
+            raise RuntimeError('Could not bind the notification interface.')
+        self.sync()
+
+    def sync(self):
+        if self.rt(self.d) < 0:
+            raise RuntimeError('Desktop connection ended.')
+
+    def show(self, title, text, stop=True):
+        # At most one session card. Closing the popup is distinct from pressing Stop.
+        for n in list(self.notifications):
+            self.send(n, 1, None, 1, 0)
+        self.sync()
+        buf = c.create_string_buffer(b'Stop session')
+        buttons = Array(c.sizeof(buf), c.sizeof(buf), c.addressof(buf)) if stop else Array()
+        n = self.send(self.shell, 0, c.byref(NOTE), 1, 0, P(),
+                      S(clean(title, 56).encode()), S(clean(text, 250).encode()),
+                      S(b'StudySnap'), S(secrets.token_hex(12).encode()), c.byref(buttons))
+        if not n or self.listen(n, self.note_events, None) < 0:
+            raise RuntimeError('Could not create notification.')
+        self.notifications[n] = stop
+        self.sync()
+
+    def wait(self, seconds):
+        end = time.monotonic() + seconds
+        while not self.stopped and time.monotonic() < end:
+            if not select.select([self.fd], [], [], max(0, end-time.monotonic()))[0]:
+                break
+            if self.dispatch(self.d) < 0:
+                raise RuntimeError('Desktop connection ended.')
+
+    def finish(self):
+        try:
+            for n, active in list(self.notifications.items()):
+                if active:
+                    self.send(n, 1, None, 1, 0)
+            self.sync()
+        finally:
+            self.disconnect(self.d)

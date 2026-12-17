@@ -1,6 +1,40 @@
-# StudySnap
+# StudySnap for ChromeOS
 
-A small ChromeOS experiment for studying from cropped PNGs. Python listens only on 127.0.0.1. A Chrome service worker handles notifications. No browser extension, always-open tab, or PC connection is required by the design. Real delivery depends on Web Push support, site permissions and network policy.
+Capture a practice question and see the answer in a native ChromeOS notification. The Python helper uses the Exo Wayland notification interface directly. The native path has no browser component, background web server, package downloads, or remote PC requirement.
+
+## Native setup
+
+The target Chromebook already has the files installed. For another compatible device use an authorized shell with Python 3.11, libwayland-client, and the accessible ChromeOS Exo notification interface at /run/chrome/wayland-0. This interface is not guaranteed to exist on every build. Use only where your administrator permits cloud processing. Run these commands from the extracted repository as your ordinary user.
+
+```sh
+mkdir -p ~/.local/share/studysnap ~/MyFiles/StudyShots
+cp desktop.py study.py test_study.py ~/.local/share/studysnap/
+cp snap ~/snap
+bash ~/snap --demo
+```
+
+1. Sign in to the intended ChromeOS account. Start the demo in VT-2. Return to the desktop with Ctrl + Alt + Back.
+2. In Screen Capture settings, choose **Select folder → My files → StudyShots** if allowed. This changes the save destination for all future screenshots until you change it back.
+3. Press Ctrl + Shift + Show windows, choose partial capture and drag around a practice question. Look for a demo notification. Press **Stop session** before starting a live session.
+4. For live use, run `bash ~/snap` in VT-2. Enter an authorized Gemini API key at the hidden prompt, then type `START`. A blank key runs the demo. The session also accepts GEMINI_API_KEY from the terminal environment. Avoid putting keys into shell history, chat or Git. The Windows shortcut provided separately works on the configured home network via SSH. Leave that window open if using SSH.
+5. Return to the desktop. New screenshots in StudyShots automatically go to Gemini. The notification gives the answer first and a short explanation. Expand it to see more. The model can make mistakes.
+
+## Scope and privacy
+
+Live mode sends **every new matching screenshot in StudyShots**, including full-screen shots. Never capture credentials, private or restricted materials during a live session. For a different save destination or language, check the filename filter in study.py before use. The current filter expects English names beginning with Screenshot followed by a space, dash or underscore, and ending in .png.
+
+- The session stops after 30 minutes or 20 requests. Tap **Stop session** on an active card or press Ctrl+C in the terminal. Dismissing a card does not stop the watcher. A request already transmitted cannot be recalled. No automatic restarts.
+- Old filenames, symbolic links, duplicates and PNGs over 4 MiB are excluded. Original screenshots remain in your folder. Review or remove them in Files when finished.
+- Native mode uses Gemini 3.5 Flash-Lite via HTTPS with a key in a header. Charges and Google data policies may apply. The program keeps the key in memory for this session and does not save answers. ChromeOS notifications may be seen by other people. The native client does not require pip.
+- The [Google API key guide](https://ai.google.dev/gemini-api/docs/api-key) explains credentials. A provider error stops the session without retries. Network access is needed for real responses.
+
+## Verification
+
+From the native installation folder, run `LD_LIBRARY_PATH=/usr/local/lib64 python3 -B test_study.py`. Add `--notify` for a test through the real ChromeOS desktop. These checks use temporary files, a synthetic PNG and a mock response, without external image uploads.
+
+## Earlier prototypes
+
+The following browser experiments are independent of the native setup. Do not run them for the native workflow.
 
 ## Try the notification test
 
@@ -34,3 +68,4 @@ The extension folder is an alternative to the Python helper. It runs independent
 On an approved installation, open the toolbar button on a permitted HTTP or HTTPS page. Drag over a practice question in the preview. Enter an authorized Gemini API key in the popup and choose **Explain selection**. Leave the popup open until the response arrives. Use **Forget key** to remove the session key. Closing the popup discards the preview and answer.
 
 The activeTab permission allows a visible-tab snapshot after a user gesture. The extension holds that snapshot locally in popup memory. Only the selected PNG crop and a study prompt are included in the Gemini request. The storage permission keeps the key in Chrome session storage. The only server permission is for generativelanguage.googleapis.com. There is no background worker, automatic capture, extension telemetry, notification permission or remote control. Use only on material you can share. Gemini requests may incur charges. The API key is accessible to the local extension runtime. Do not use sensitive credentials on a device you do not trust.
+
