@@ -277,7 +277,26 @@ class NewScreenshots:
         return None
 
 
-def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock=None):
+def rejected_key(error):
+    if error.code in (401, 403):
+        return True
+    if error.code == 400:
+        try:
+            body = error.read(16384).upper()
+            return b'API_KEY_INVALID' in body or b'API KEY NOT VALID' in body or b'API KEY EXPIRED' in body
+        except (OSError, http.client.HTTPException):
+            pass
+    return False
+
+
+def select_key(key, fallback, validate):
+    error = validate(key)
+    if fallback and fallback != key and error.startswith(('Model lookup HTTP 401.', 'Model lookup HTTP 403.', 'Invalid API key.')):
+        return fallback, validate(fallback)
+    return key, error
+
+
+def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock=None, fallback=''):
     demo = not key
     label = 'StudySnap · demo' if demo else 'StudySnap · Gemini'
     intro = ('No uploads. Take a partial screenshot into StudyShots.' if demo else
@@ -360,6 +379,12 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
                     if not answered and not typed:
                         watch.hashes.discard(hashlib.sha256(item).digest())
             except urllib.error.HTTPError as e:
+                if fallback and fallback != key and not finish and rejected_key(e):
+                    key, fallback = fallback, ''
+                    pending = item
+                    label = 'StudySnap · fallback'
+                    desktop.show(label, 'Primary key rejected. Retrying with the saved fallback.')
+                    continue
                 if e.code == 503 and not finish:
                     desktop.sync()
                     remaining = end - time.monotonic()
@@ -427,6 +452,8 @@ def check_key(key, attempt=0):
         if not isinstance(info, dict) or info.get('name') != 'models/' + MODEL:
             return 'Unexpected model response.'
     except urllib.error.HTTPError as e:
+        if e.code == 400 and rejected_key(e):
+            return 'Invalid API key. Check the key and try again.'
         if e.code == 503:
             if attempt < len(RETRY_DELAYS):
                 time.sleep(RETRY_DELAYS[attempt])
@@ -525,6 +552,8 @@ def run():
     mode.add_argument('--demo',action='store_true',help='No requests to Gemini')
     mode.add_argument('--save-key',action='store_true',help='Validate and save the key without starting a session')
     mode.add_argument('--forget-key',action='store_true',help='Remove the saved key for future sessions')
+    mode.add_argument('--save-fallback', action='store_true', help='Validate and replace the fallback key')
+    mode.add_argument('--forget-fallback', action='store_true', help='Remove the fallback for future sessions')
     args = parser.parse_args()
     os.umask(0o077)
     if args.clear:
@@ -536,17 +565,20 @@ def run():
     if state.is_symlink() or state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
         sys.exit('StudySnap state directory must be private to this account.')
     key_path = state/'gemini.key'
+    backup_path = state/'fallback.key'
+    if args.save_fallback or args.forget_fallback:
+        key_path = backup_path
     if args.chat:
         return chat()
     if args.reset:
         RESET.touch(mode=0o600, exist_ok=True)
         print('Reset requested. Wait for the conversation cleared notification before continuing.')
         return
-    if args.forget_key:
+    if args.forget_key or args.forget_fallback:
         key_path.unlink(missing_ok=True)
         print('Saved key removed. Any active session keeps its in-memory key until stopped.')
         return
-    if args.save_key:
+    if args.save_key or args.save_fallback:
         print('Save a Gemini key for this Chromebook profile. No screenshots will be sent.')
         print('Programs running as chronos or root can read the key while signed in. Ctrl+C cancels.')
         while True:
@@ -568,6 +600,7 @@ def run():
         except BlockingIOError:
             sys.exit('Another StudySnap session is already running.')
         key = ''
+        fallback = ''
         if not args.demo:
             if not sys.stdin.isatty():
                 sys.exit('Start in an interactive terminal.')
@@ -581,6 +614,7 @@ def run():
                 key = read_saved(key_path)
                 if key:
                     print('Using the saved key for this profile.')
+                    fallback = read_saved(backup_path)
             def status(message):
                 (state/'key-status').write_text(str(os.getpid())+' '+message)
                 print(message,flush=True)
@@ -588,13 +622,18 @@ def run():
                 if not key:
                     status('Waiting for key. No screenshots sent.')
                     key = prompt_key()
-                error = check_key(key)
+                primary = key
+                key, error = select_key(primary, fallback, check_key)
+                if primary != key:
+                    print('Primary key rejected. Checking the fallback instead.')
+                    fallback = ''
                 if not error:
                     break
                 if error.startswith('Gemini busy'):
                     sys.exit(error)
                 print(error, flush=True)
                 key = ''
+                fallback = ''
             status('Key accepted for model lookup. No screenshots sent yet.')
             if input('Type START to enable automatic uploads: ').strip() != 'START':
                 sys.exit('Cancelled.')
@@ -602,7 +641,7 @@ def run():
         from desktop import Desktop
         desktop = Desktop()
         try:
-            session(FOLDER, desktop, key)
+            session(FOLDER, desktop, key, fallback=fallback)
         finally:
             desktop.finish()
 

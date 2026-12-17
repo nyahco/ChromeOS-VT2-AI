@@ -4,7 +4,7 @@ import os
 import time
 from pathlib import Path
 
-from study import DURATION, MAX_REQUESTS, FOLDER, read_saved, check_key, session
+from study import DURATION, MAX_REQUESTS, FOLDER, read_saved, check_key, select_key, session
 
 
 def offer(ui, state):
@@ -38,17 +38,23 @@ def offer(ui, state):
             report('No saved key. Use the key setup launcher.')
             return
         ui.show('StudySnap', 'Checking Gemini access…')
-        error = check_key(key)
+        primary = key
+        fallback = read_saved(state/'fallback.key')
+        key, error = select_key(primary, fallback, check_key)
         ui.sync()
         if ui.stopped:
             return
         if error:
             report(error + ' Start manually with bash ~/snap to retry.')
             return
-        if not (state/'login-enabled').is_file() or read_saved(state/'gemini.key') != key:
+        if (not (state/'login-enabled').is_file() or read_saved(state/'gemini.key') != primary
+                or read_saved(state/'fallback.key') != fallback):
             report('Startup settings changed. Session cancelled.')
             return
-        session(FOLDER, ui, key)
+        if fallback and key != fallback:
+            session(FOLDER, ui, key, fallback=fallback)
+        else:
+            session(FOLDER, ui, key)
 
 
 def main():

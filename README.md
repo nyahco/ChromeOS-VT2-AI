@@ -1,5 +1,37 @@
 # StudySnap for ChromeOS
 
+StudySnap lets you capture a practice question on a Chromebook and get the answer in a native ChromeOS desktop notification—no browser extension, background web server, pip packages, or remote PC required.
+
+## How it works
+
+1. **Capture:** You take a partial screenshot on ChromeOS (saved to `~/MyFiles/StudyShots`).
+2. **Watch & Send:** `study.py` watches `~/MyFiles/StudyShots` for new screenshots and sends them to Gemini via HTTPS.
+3. **Notify:** `desktop.py` posts the answer directly to ChromeOS using the Exo Wayland notification interface (`/run/chrome/wayland-0`).
+4. **Follow-up:** You can send multi-part questions, chat in VT-2 with `bash ~/chat`, or reset/stop the session from the notification card.
+
+## Setup on any compatible Chromebook
+
+Requirements:
+- An authorized ChromeOS shell (e.g. VT-2 on a compatible Chromebook)
+- Python 3.11+
+- `libwayland-client` and `/run/chrome/wayland-0` (Exo Wayland notification interface)
+- A Gemini API key (for live mode; demo mode works offline)
+
+Clone or copy this repository onto the Chromebook and run the installer:
+
+```sh
+bash install.sh
+```
+
+Then:
+1. Run `bash ~/snap --demo` to verify notifications without using an API key.
+2. In ChromeOS Screen Capture settings, set the save folder to **My files → StudyShots**.
+3. Run `bash ~/snap --save-key` to save your Gemini API key, then `bash ~/snap` to start a live session.
+
+## Session controls & features
+
+Use `bash ~/snap --save-fallback` to validate and replace the optional backup credential or `bash ~/snap --forget-fallback` to remove it for future sessions. Saved-key sessions try the fallback on authentication or access rejection (401, 403 or explicit invalid-key 400). A retried request includes recent context and counts toward the session limit. The backup project may incur charges. Rate limits and service errors retain their normal handling. Each new session tries the primary first.
+
 During a live session, run `bash ~/chat` in VT-2. Type a message at the `You>` prompt and press Enter. Typed messages and screenshots share the last five turns, request limit and timer. Use `/reset` for a new topic or `/exit` to leave chat while the watcher continues. Chat uses a local socket in the private profile state directory. Other processes running as the same user can also use this socket. Replies are visible in the terminal and desktop notifications.
 
 Live replies also print in the signed-in VT-2 shell. No answer log is created. If VT-2 is logged out or unavailable, notifications still work. Resetting the conversation leaves previous terminal output visible.
