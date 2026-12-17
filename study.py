@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import stat
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -186,13 +187,73 @@ def check_key(key):
     return ''
 
 
+def read_saved(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return ''
+    with os.fdopen(fd, 'rb') as f:
+        st = os.fstat(f.fileno())
+        if (not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or
+                st.st_nlink != 1 or st.st_mode & 0o077 or st.st_size > 4096):
+            sys.exit('Unsafe saved key file. Use --forget-key and set up again.')
+        data = f.read(4097)
+        if not data.isascii():
+            sys.exit('Invalid key file. Use --save-key to replace it.')
+        return data.decode('ascii').strip()
+
+
+def save_validated(path, key):
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.key-')
+    try:
+        with os.fdopen(fd, 'wb') as f:
+            f.write(key.encode('ascii'))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+
+
+def prompt_key():
+    if not sys.stdin.isatty():
+        sys.exit('Start in an interactive terminal.')
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', getpass.GetPassWarning)
+        return getpass.getpass('Paste Gemini API key (hidden) and press Enter: ').strip()
+
+
 def run():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--demo',action='store_true',help='No requests to Gemini')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--demo',action='store_true',help='No requests to Gemini')
+    mode.add_argument('--save-key',action='store_true',help='Validate and save the key without starting a session')
+    mode.add_argument('--forget-key',action='store_true',help='Remove the saved key for future sessions')
     args = parser.parse_args()
     os.umask(0o077)
     state = Path.home()/'.local/state/studysnap'
     state.mkdir(parents=True,exist_ok=True)
+    if state.is_symlink() or state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
+        sys.exit('StudySnap state directory must be private to this account.')
+    key_path = state/'gemini.key'
+    if args.forget_key:
+        key_path.unlink(missing_ok=True)
+        print('Saved key removed. Any active session keeps its in-memory key until stopped.')
+        return
+    if args.save_key:
+        print('Save a Gemini key for this Chromebook profile. No screenshots will be sent.')
+        print('Programs running as chronos or root can read the key while signed in. Ctrl+C cancels.')
+        while True:
+            key = prompt_key()
+            error = check_key(key)
+            if error:
+                print(error)
+                continue
+            save_validated(key_path, key)
+            if read_saved(key_path) != key:
+                sys.exit('Could not verify the saved key.')
+            print('Key validated and saved. Next time just type START.')
+            return
     with (state/'session.lock').open('a') as lock:
         try:
             fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -206,15 +267,17 @@ def run():
             print('will automatically go to Google Gemini, including full-screen captures.')
             print('Use only permitted material. Charges may apply. Ctrl+C to cancel.')
             key = os.getenv('GEMINI_API_KEY','').strip()
+            if not key:
+                key = read_saved(key_path)
+                if key:
+                    print('Using the saved key for this profile.')
             def status(message):
                 (state/'key-status').write_text(str(os.getpid())+' '+message)
                 print(message,flush=True)
             while True:
                 if not key:
                     status('Waiting for key. No screenshots sent.')
-                    with warnings.catch_warnings():
-                        warnings.simplefilter('error',getpass.GetPassWarning)
-                        key = getpass.getpass('Paste Gemini API key (hidden) and press Enter: ').strip()
+                    key = prompt_key()
                 error = check_key(key)
                 if not error:
                     break

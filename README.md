@@ -16,8 +16,14 @@ bash ~/snap --demo
 1. Sign in to the intended ChromeOS account. Start the demo in VT-2. Return to the desktop with Ctrl + Alt + Back.
 2. In Screen Capture settings, choose **Select folder → My files → StudyShots** if allowed. This changes the save destination for all future screenshots until you change it back.
 3. Press Ctrl + Shift + Show windows, choose partial capture and drag around a practice question. Look for a demo notification. Press **Stop session** before starting a live session.
-4. For live use, run `bash ~/snap` in VT-2. Enter an authorized Gemini API key at the hidden prompt, then type `START`. The launcher checks model access before enabling uploads. A blank key prompts again. Use the explicit demo option to skip Gemini. The session also accepts GEMINI_API_KEY from the terminal environment. Avoid putting keys into shell history, chat or Git. The Windows shortcut provided separately works on the configured home network via SSH. Leave that window open if using SSH.
+4. For live use, run `bash ~/snap` in VT-2. Type `START` after the saved key is validated. Without a saved key you can enter one for a single session. The launcher checks model access before enabling uploads. A blank key prompts again. Use the explicit demo option to skip Gemini. The session also accepts GEMINI_API_KEY from the terminal environment. Avoid putting keys into shell history, chat or Git. The Windows shortcut provided separately works on the configured home network via SSH. Leave that window open if using SSH.
 5. Return to the desktop. New screenshots in StudyShots automatically go to Gemini. The notification gives the answer first and a short explanation. Expand it to see more. The model can make mistakes.
+
+## Remember a key
+
+Run `bash ~/snap --save-key` once, or use the separate Windows key setup launcher. Paste an authorized key only into the hidden terminal prompt. The helper validates it with Google before saving it, outside the repository, in `~/.local/state/studysnap/gemini.key` with permissions 0600. The key relies on the profile filesystem for encryption at rest. Programs running as the same user or root can read it while signed in. The GEMINI_API_KEY environment variable takes precedence.
+
+Run `bash ~/snap --forget-key` to remove that copy. This does not revoke the key at Google or clear an active session. Use the save command again to replace it.
 
 ## Scope and privacy
 
@@ -25,7 +31,7 @@ Live mode sends **every new matching screenshot in StudyShots**, including full-
 
 - The session stops after 2 hours or 80 requests. Tap **Stop session** on an active card or press Ctrl+C in the terminal. Dismissing a card does not stop the watcher. A request already transmitted cannot be recalled. No automatic restarts.
 - Old filenames, symbolic links, duplicates and PNGs over 4 MiB are excluded. Original screenshots remain in your folder. Review or remove them in Files when finished.
-- Native mode uses Gemini 3.5 Flash-Lite via HTTPS with a key in a header. Charges and Google data policies may apply. The program keeps the key in memory for this session and does not save answers. ChromeOS notifications may be seen by other people. The native client does not require pip.
+- Native mode uses Gemini 3.5 Flash-Lite via HTTPS with a key in a header. Charges and Google data policies may apply. The program does not save answers. Keys entered during a normal launch are used only for that session. ChromeOS notifications may be seen by other people. The native client does not require pip.
 - The [Google API key guide](https://ai.google.dev/gemini-api/docs/api-key) explains credentials. A provider error stops the session without retries. Network access is needed for real responses.
 
 ## Verification
