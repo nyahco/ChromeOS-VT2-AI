@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>StudySnap</title>
+<style>
+*{box-sizing:border-box}body{width:440px;margin:0;padding:18px;background:#f5f3ea;color:#183b32;font:14px/1.4 system-ui}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}h1{font-size:20px;letter-spacing:-.7px;margin:0}
+button,input{border-radius:9px;border:1px solid #b1c2b8;font:inherit;padding:9px;background:white;color:inherit}
+button{cursor:pointer;font-weight:600}button:disabled{opacity:.5;cursor:default}
+#send{background:#165c47;color:white;border:none;flex:1}canvas{display:block;background:#dfe5df;border-radius:6px;width:100%;cursor:crosshair;touch-action:none}
+#stage{border:1px solid #bbc9c1;border-radius:7px;overflow:hidden;max-height:255px;overflow-y:auto}
+#status{margin:10px 0}details{margin:12px 0}summary{cursor:pointer}input{width:100%;margin-top:8px}
+small{display:block;color:#4d625b;margin:7px 0}#answer{white-space:pre-wrap;max-height:155px;overflow:auto;overflow-wrap:anywhere;font-size:15px}
+#answer:not(:empty){margin-top:12px;background:white;border-left:3px solid #44866c;padding:12px}
+</style>
+<header><h1>StudySnap</h1><button id="reset">Reset crop</button></header>
+<p id="status" role="status">Capturing the visible tab…</p>
+<div id="stage"><canvas id="preview" aria-label="Drag a rectangle around a practice question"></canvas></div>
+<details id="settings"><summary>Gemini API key</summary>
+<input id="key" type="password" autocomplete="off" placeholder="Paste a key you’re authorized to use" aria-label="Gemini API key">
+<small>Kept in Chrome session storage after sending. Only use a key permitted on this device.</small>
+<button id="forget">Forget key</button></details>
+<small>Only the selected area goes to Google Gemini when you send. Charges may apply. Exclude private or restricted content.</small>
+<footer><button id="send" disabled>Explain selection</button></footer>
+<div id="answer" aria-live="polite"></div>
+<script src="popup.js"></script></html>

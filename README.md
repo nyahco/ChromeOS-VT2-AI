@@ -26,3 +26,11 @@ The signing key and subscription endpoint live under ~/.local/state/studysnap wi
 ## Checks
 
 Run `LD_LIBRARY_PATH=/usr/local/lib64 python3 -B check.py` for offline signature, request, and consent checks. Run `node worker-test.cjs` on a development machine for simulated service worker events. Neither test uses live AI or proves notification delivery. The helper assumes one signed-in profile and a Chrome FCM subscription. Chrome may delay notifications when offline or asleep.
+
+## Standalone toolbar extension
+
+The extension folder is an alternative to the Python helper. It runs independently and requires no localhost page, Python process or remote PC. It requires approval on managed browsers with an extension allowlist. An installable distribution through the Chrome Web Store or an administrator is a separate step. An unpacked test ID is not a published extension ID.
+
+On an approved installation, open the toolbar button on a permitted HTTP or HTTPS page. Drag over a practice question in the preview. Enter an authorized Gemini API key in the popup and choose **Explain selection**. Leave the popup open until the response arrives. Use **Forget key** to remove the session key. Closing the popup discards the preview and answer.
+
+The activeTab permission allows a visible-tab snapshot after a user gesture. The extension holds that snapshot locally in popup memory. Only the selected PNG crop and a study prompt are included in the Gemini request. The storage permission keeps the key in Chrome session storage. The only server permission is for generativelanguage.googleapis.com. There is no background worker, automatic capture, extension telemetry, notification permission or remote control. Use only on material you can share. Gemini requests may incur charges. The API key is accessible to the local extension runtime. Do not use sensitive credentials on a device you do not trust.
