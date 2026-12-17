@@ -209,6 +209,9 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
     count = 0
     pending = None
     retries = 0
+    def reset_requested():
+        return getattr(desktop, 'reset_requested', False) is True or (not demo and RESET.exists())
+
     try:
         desktop.show(label, intro)
         print(intro, 'Ctrl+C ends the session.', flush=True)
@@ -218,8 +221,10 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
                 retries = 0
             if desktop.stopped or time.monotonic() >= end:
                 break
-            if not demo and RESET.exists():
-                RESET.unlink(missing_ok=True)
+            if reset_requested():
+                desktop.reset_requested = False
+                if not demo:
+                    RESET.unlink(missing_ok=True)
                 history.clear()
                 watch.hashes.clear()
                 pending = None
@@ -235,6 +240,9 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
             desktop.sync()
             if desktop.stopped or time.monotonic() >= end:
                 break
+            if reset_requested():
+                del item
+                continue
             count += 1
             finish = count == limit
             answered = False
@@ -286,6 +294,8 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
             if desktop.stopped:
                 break
             finish = finish or time.monotonic() >= end
+            if not finish and reset_requested():
+                continue
             desktop.show(label + (' · stopped' if finish else ''), answer, stop=not finish)
             if answered and not desktop.stopped:
                 watch.delete_answered()

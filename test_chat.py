@@ -39,6 +39,24 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(study, 'RESET', Path(tmp
     study.session(None, ui, 'fake', duration=5, limit=5)
     assert sent == [[b'stem'], [b'stem', b'options'], [b'stem', b'options'],
                     [b'stem', b'options', b'why'], [b'new']]
-    assert watcher.return_value.delete_answered.call_count == 3
+    # Reset during the fourth request suppresses its stale reply and preserves the file.
+    assert watcher.return_value.delete_answered.call_count == 2
+    assert all(call.args[1] != 'Because...' for call in ui.show.call_args_list)
     assert not study.RESET.exists()
 print('PASS memory bounds, multipart, retries, follow-ups and reset')
+
+# Simulate a tap during 503 backoff. The next image must start a fresh chat.
+with tempfile.TemporaryDirectory() as tmp, patch.object(study, 'RESET', Path(tmp)/'reset'), \
+        patch.object(study, 'NewScreenshots') as watcher, patch.object(study, 'generate') as send:
+    ui = Mock(stopped=False, reset_requested=False)
+    def tap(seconds):
+        if seconds == 3:
+            ui.reset_requested = True
+    ui.wait.side_effect = tap
+    watcher.return_value.poll.side_effect = [b'first', b'busy', b'fresh']
+    send.side_effect = ['answer', HTTPError('mock', 503, 'busy', {}, None), 'new answer']
+    study.session(None, ui, 'fake', duration=5, limit=3)
+    assert send.call_args_list[-1].args == (b'fresh', 'fake', ())
+    assert not ui.stopped and not ui.reset_requested
+    assert any('Conversation cleared' in call.args[1] for call in ui.show.call_args_list)
+print('PASS reset button cancels retry and keeps session active')

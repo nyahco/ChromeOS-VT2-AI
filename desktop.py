@@ -65,6 +65,7 @@ class Desktop:
         reg = self.send(self.d, 1, c.byref(c.c_byte.in_dll(self.lib, 'wl_registry_interface')), 1, 0, P())
         self.notifications = {}
         self.stopped = False
+        self.reset_requested = False
         self.start_requested = False
         found = []
 
@@ -83,13 +84,16 @@ class Desktop:
 
         @c.CFUNCTYPE(None, P, P, c.c_int32)
         def clicked(data, note, index):
-            if index != 0:
+            actions = self.notifications.get(note, ())
+            if not 0 <= index < len(actions):
                 return
-            action = self.notifications.get(note)
+            action = actions[index]
             if action == 'start':
                 self.start_requested = True
             elif action == 'stop':
                 self.stopped = True
+            elif action == 'reset':
+                self.reset_requested = True
 
         self.callbacks = (add, remove, closed, clicked)
         self.registry_events = listener(add, remove)
@@ -113,14 +117,16 @@ class Desktop:
         for n in list(self.notifications):
             self.send(n, 1, None, 1, 0)
         self.sync()
-        buf = c.create_string_buffer(b'Start session' if start else b'Stop session')
-        buttons = Array(c.sizeof(buf), c.sizeof(buf), c.addressof(buf)) if stop or start else Array()
+        actions = ('start',) if start else (('stop', 'reset') if stop else ())
+        labels = {'start': b'Start session', 'stop': b'Stop session', 'reset': b'Reset conversation'}
+        buf = c.create_string_buffer(b'\0'.join(labels[a] for a in actions))
+        buttons = Array(c.sizeof(buf), c.sizeof(buf), c.addressof(buf)) if actions else Array()
         n = self.send(self.shell, 0, c.byref(NOTE), 1, 0, P(),
                       S(clean(title, 56).encode()), S(clean(text, 250).encode()),
                       S(b'StudySnap'), S(secrets.token_hex(12).encode()), c.byref(buttons))
         if not n or self.listen(n, self.note_events, None) < 0:
             raise RuntimeError('Could not create notification.')
-        self.notifications[n] = 'start' if start else ('stop' if stop else None)
+        self.notifications[n] = actions
         self.sync()
 
     def offer_start(self, minutes, limit, timeout=900):
@@ -135,7 +141,7 @@ class Desktop:
 
     def wait(self, seconds):
         end = time.monotonic() + seconds
-        while not self.stopped and time.monotonic() < end:
+        while not self.stopped and not self.reset_requested and time.monotonic() < end:
             if not select.select([self.fd], [], [], max(0, end-time.monotonic()))[0]:
                 break
             if self.dispatch(self.d) < 0:
