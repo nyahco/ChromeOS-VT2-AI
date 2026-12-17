@@ -45,6 +45,9 @@ def offer(ui, state):
         if error:
             report(error + ' Start manually with bash ~/snap to retry.')
             return
+        if not (state/'login-enabled').is_file() or read_saved(state/'gemini.key') != key:
+            report('Startup settings changed. Session cancelled.')
+            return
         session(FOLDER, ui, key)
 
 

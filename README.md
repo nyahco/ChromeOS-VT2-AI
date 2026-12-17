@@ -17,7 +17,7 @@ bash ~/snap --demo
 2. In Screen Capture settings, choose **Select folder → My files → StudyShots** if allowed. This changes the save destination for all future screenshots until you change it back.
 3. Press Ctrl + Shift + Show windows, choose partial capture and drag around a practice question. Look for a demo notification. Press **Stop session** before starting a live session.
 4. For live use, run `bash ~/snap` in VT-2. Type `START` after the saved key is validated. Without a saved key you can enter one for a single session. The launcher checks model access before enabling uploads. A blank key prompts again. Use the explicit demo option to skip Gemini. The session also accepts GEMINI_API_KEY from the terminal environment. Avoid putting keys into shell history, chat or Git. The Windows shortcut provided separately works on the configured home network via SSH. Leave that window open if using SSH.
-5. Return to the desktop. New screenshots in StudyShots automatically go to Gemini. The notification gives the answer first and a short explanation. Expand it to see more. The model can make mistakes.
+5. Return to the desktop. New screenshots in StudyShots automatically go to Gemini. The notification gives only the final answer. For multiple choice it requests the letter and exact option text. Expand it to see more. The model can make mistakes.
 
 ## Sign-in prompt on the configured Chromebook
 
