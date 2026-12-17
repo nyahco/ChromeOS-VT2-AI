@@ -126,7 +126,7 @@ class Desktop:
     def offer_start(self, minutes, limit, timeout=900):
         self.start_requested = False
         self.show('StudySnap · Ready',
-                  f'Send new StudyShots screenshots to Gemini for up to {minutes} min or {limit} requests. Charges may apply.',
+                  f'Send new StudyShots plus up to 5 earlier screenshots and replies to Gemini for {minutes} min or {limit} requests. Charges may apply.',
                   stop=False, start=True)
         deadline = time.monotonic() + timeout
         while self.notifications and not self.start_requested and time.monotonic() < deadline:

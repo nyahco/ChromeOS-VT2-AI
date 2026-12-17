@@ -1,5 +1,9 @@
 # StudySnap for ChromeOS
 
+Native sessions keep up to five previous screenshots (8 MiB total) and their replies in RAM. Each request resends this context to Gemini, which may increase charges. Send related parts in order. A “Got this part” reply keeps the partial screenshot in context and leaves its file on disk. Answered files may be deleted while their session copies remain in RAM.
+
+Use `bash ~/snap --reset` and wait for “Conversation cleared” before switching topics. This drops conversation history and pending retries without renewing the session limits. It does not recall requests already sent, remove local files or erase provider records. Ending the session also clears memory.
+
 Capture a practice question and see the answer in a native ChromeOS notification. The Python helper uses the Exo Wayland notification interface directly. The native path has no browser component, background web server, package downloads, or remote PC requirement.
 
 ## Native setup
