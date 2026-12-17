@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.png
+*.pem
+.env*
+*.log
+*.pid
+.venv/
+endpoint
+*.key

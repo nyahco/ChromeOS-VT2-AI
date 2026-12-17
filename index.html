@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StudySnap · Setup</title>
+<style>
+*{box-sizing:border-box}body{margin:0; background:#f5f3ea;color:#172e2a;font:17px/1.5 system-ui}
+main{max-width:620px;margin:6vh auto;padding:24px}header{display:flex;align-items:center;gap:12px;font-weight:700}
+svg{background:#154f43;border-radius:12px;padding:8px}h1{font-size:clamp(35px,7vw,52px);line-height:1.08;letter-spacing:-.045em;margin:30px 0 18px}
+li{margin-bottom:12px}ol{padding-left:22px}button{background:#154f43;color:white;border:0;border-radius:12px;padding:15px 22px;font:bold 17px system-ui;cursor:pointer}button:disabled{opacity:.65}
+#status{font-weight:600}aside{border-left:4px solid #bb7b1a;padding:10px 16px;background:#fff9df}small{display:block;margin-top:22px}
+</style>
+<main><header><svg width="44" height="44" viewBox="0 0 28 28" fill="none" stroke="#dcf9b9" stroke-width="2.4"><path d="M3 10V3h7M18 3h7v7M3 18v7h7M18 25h7v-7M8 12h12M8 17h8"/></svg>StudySnap</header>
+<h1>From a crop to a study hint.</h1>
+<p>Connect notifications once, then close this tab. Keep the local Python helper running.</p>
+<aside id="ai">Checking Gemini…</aside>
+<ol><li>Allow notifications below. Close this tab after pairing and look for a test alert in about 8 seconds.</li>
+<li>In ChromeOS Screen Capture settings, choose <b>My files → StudyShots</b> as the save folder if permitted. This changes where future captures are saved.</li>
+<li>Use <b>Ctrl + Shift + Show windows</b> to crop a practice question. Tap the notification or <b>Explain</b> to send that image to Gemini. Dismiss to skip.</li></ol>
+<button id="pair">Connect notifications</button><p role="status" id="status"></p>
+<small>Only the latest new PNG under 4 MiB is eligible for two minutes. Screenshots remain in your folder. Never share personal or restricted material. Notifications may be visible to others.</small>
+</main>
+<script>
+const button=document.querySelector('#pair'), statusLine=document.querySelector('#status');
+const setup=fetch('/config').then(r=>r.json());
+setup.then(c=>{document.querySelector('#ai').textContent=c.ai?'Gemini key configured. Each approved request may incur a charge.':'Test mode · No API key. You can test notifications without sending images.'});
+button.onclick=async()=>{
+  button.disabled=true;
+  try {
+    if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) throw Error('Web Push is unavailable here.');
+    if (await Notification.requestPermission()!=='granted') throw Error('Notification permission was not granted. Check with the account administrator.');
+    statusLine.textContent='Registering with Chrome…';
+    await navigator.serviceWorker.register('/sw.js');
+    const reg=await navigator.serviceWorker.ready;
+    const cfg=await setup;
+    const key=Uint8Array.from(atob(cfg.key.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-cfg.key.length%4)%4)),c=>c.charCodeAt(0));
+    let sub=await reg.pushManager.getSubscription();
+    if(sub && String(new Uint8Array(sub.options.applicationServerKey))!==String(key)){await sub.unsubscribe(); sub=null}
+    sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+    const r=await fetch('/pair',{method:'POST',headers:{'X-Study':'1','Content-Type':'application/json'},body:JSON.stringify({endpoint:sub.endpoint})});
+    if(!r.ok) throw Error('Could not save this Chrome subscription.');
+    statusLine.textContent='Paired. Close this tab now to test delivery without it.';
+  }catch(e){statusLine.textContent=e.message;button.disabled=false}
+};
+</script></html>
