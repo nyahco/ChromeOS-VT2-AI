@@ -1,5 +1,7 @@
 # StudySnap for ChromeOS
 
+During a live session, run `bash ~/chat` in VT-2. Type a message at the `You>` prompt and press Enter. Typed messages and screenshots share the last five turns, request limit and timer. Use `/reset` for a new topic or `/exit` to leave chat while the watcher continues. Chat uses a local socket in the private profile state directory. Other processes running as the same user can also use this socket. Replies are visible in the terminal and desktop notifications.
+
 Live replies also print in the signed-in VT-2 shell. No answer log is created. If VT-2 is logged out or unavailable, notifications still work. Resetting the conversation leaves previous terminal output visible.
 
 Native sessions keep up to five previous screenshots (8 MiB total) and their replies in RAM. Each request resends this context to Gemini, which may increase charges. Send related parts in order. A “Got this part” reply keeps the partial screenshot in context and leaves its file on disk. Answered files may be deleted while their session copies remain in RAM.
@@ -15,7 +17,7 @@ The target Chromebook already has the files installed. For another compatible de
 ```sh
 mkdir -p ~/.local/share/studysnap ~/MyFiles/StudyShots
 cp desktop.py study.py test_study.py ~/.local/share/studysnap/
-cp snap snapclear ~/
+cp snap snapclear chat ~/
 bash ~/snap --demo
 ```
 

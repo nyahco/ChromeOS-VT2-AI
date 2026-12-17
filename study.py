@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import stat
 import sys
 import tempfile
@@ -23,6 +24,7 @@ MAX_REQUESTS = 80
 HISTORY_LIMIT = 5
 HISTORY_BYTES = 8 * 1024 * 1024
 RESET = Path.home() / '.local/state/studysnap/reset-chat'
+CHAT = RESET.with_name('chat.sock')
 RETRY_DELAYS = (3, 6)
 SHOT_NAME = re.compile(r'Screenshot[ _-][^/]*\.png', re.IGNORECASE)
 DURATION = 120 * 60
@@ -65,6 +67,74 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class Typed(str):
+    """Distinguish typed turns from screenshot validation notices."""
+
+
+class Inbox:
+    def __init__(self):
+        self.peer = None
+        self.server = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        CHAT.unlink(missing_ok=True)
+        self.server.bind(str(CHAT))
+        self.server.listen(1)
+        self.server.setblocking(False)
+
+    def poll(self):
+        try:
+            self.peer, _ = self.server.accept()
+        except BlockingIOError:
+            return None
+        self.peer.settimeout(.2)
+        try:
+            raw = self.peer.recv(4097)
+            if 0 < len(raw) <= 4096 and raw.strip():
+                return Typed(raw.decode())
+        except (OSError, UnicodeError):
+            pass
+        self.reply('Invalid message.')
+        return None
+
+    def reply(self, text):
+        if self.peer is None:
+            return
+        try:
+            self.peer.send(text[:4096].encode())
+        except OSError:
+            pass
+        finally:
+            self.peer.close()
+            self.peer = None
+
+    def close(self):
+        self.reply('Session ended.')
+        self.server.close()
+        CHAT.unlink(missing_ok=True)
+
+
+def chat():
+    if not sys.stdin.isatty() or not CHAT.is_socket():
+        sys.exit('Start a live StudySnap session first, then run bash ~/chat in VT-2.')
+    print('Enter sends to Gemini with recent screenshots and replies. /reset clears memory. /exit leaves chat.')
+    while True:
+        line = input('You> ').strip()
+        if line == '/exit':
+            return
+        if not line:
+            continue
+        if len(line.encode()) > 4096:
+            print('Message too long (4096 bytes maximum).')
+            continue
+        with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as peer:
+            peer.settimeout(180)
+            peer.connect(str(CHAT))
+            peer.send(line.encode())
+            reply = peer.recv(16384).decode()
+        if not reply:
+            return
+        print('StudySnap>', ''.join(c if c.isprintable() or c == '\n' else ' ' for c in reply))
+
+
 def remember(history, image, reply):
     history.append((image, reply[:1000]))
     while len(history) > HISTORY_LIMIT or sum(len(turn[0]) for turn in history) > HISTORY_BYTES:
@@ -76,10 +146,19 @@ def generate(data, key, history=()):
         return {'inlineData': {'mimeType': 'image/png', 'data': base64.b64encode(raw).decode('ascii')}}
     parts = []
     for image, reply in history:
-        parts.extend([{'text': 'Earlier screenshot:'}, png(image), {'text': 'Earlier reply: ' + reply}])
-    if history:
-        parts.append({'text': 'Current screenshot:'})
-    parts.extend([png(data), {'text': PROMPT}])
+        if isinstance(image, Typed):
+            parts.append({'text': 'Earlier user message: ' + image})
+        else:
+            parts.extend([{'text': 'Earlier screenshot:'}, png(image)])
+        parts.append({'text': 'Earlier reply: ' + reply})
+    if isinstance(data, Typed):
+        parts.append({'text': 'Respond directly to the following typed message. Use earlier screenshots '
+                      'and conversation as context when relevant. Answer in plain text in the user’s language. '
+                      'Be concise unless asked for detail.\nCurrent user message: ' + data})
+    else:
+        if history:
+            parts.append({'text': 'Current screenshot:'})
+        parts.extend([png(data), {'text': PROMPT}])
     body = {'contents': [{'parts': parts}]}
     req = urllib.request.Request(
         'https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent',
@@ -208,11 +287,14 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
     end = time.monotonic() + duration
     count = 0
     pending = None
+    inbox = None
     retries = 0
     def reset_requested():
         return getattr(desktop, 'reset_requested', False) is True or (not demo and RESET.exists())
 
     try:
+        if not demo and not mock and folder == FOLDER:
+            inbox = Inbox()
         desktop.show(label, intro)
         print(intro, 'Ctrl+C ends the session.', flush=True)
         while time.monotonic() < end and count < limit:
@@ -228,13 +310,23 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
                 history.clear()
                 watch.hashes.clear()
                 pending = None
+                if inbox:
+                    inbox.reply('Conversation cleared.')
                 desktop.show(label, 'Conversation cleared. Ready for a new topic.')
                 continue
-            item = watch.poll() if pending is None else pending
+            item = pending
             pending = None
+            if item is None and inbox:
+                item = inbox.poll()
+                if item == '/reset':
+                    desktop.reset_requested = True
+                    continue
+            if item is None:
+                item = watch.poll()
             if item is None:
                 continue
-            if isinstance(item, str):
+            typed = isinstance(item, Typed)
+            if isinstance(item, str) and not typed:
                 desktop.show(label, item)
                 continue
             desktop.sync()
@@ -261,8 +353,11 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
                     if answered or code == 'MISSING_CONTEXT':
                         remember(history, item, answer)
                         # Allow the same follow-up again after an intervening turn.
-                        watch.hashes.intersection_update({hashlib.sha256(item).digest()})
-                    if not answered:
+                        if typed:
+                            watch.hashes.clear()
+                        else:
+                            watch.hashes.intersection_update({hashlib.sha256(item).digest()})
+                    if not answered and not typed:
                         watch.hashes.discard(hashlib.sha256(item).digest())
             except urllib.error.HTTPError as e:
                 if e.code == 503 and not finish:
@@ -277,8 +372,11 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
                         desktop.show(label, f'Gemini busy (503). Retrying in {delay}s.')
                         desktop.wait(min(delay, remaining))
                     else:
-                        watch.hashes.discard(hashlib.sha256(item).digest())
-                        desktop.show(label, 'Gemini still busy (503). Watching for new screenshots. Retake to try again.')
+                        if typed:
+                            inbox.reply('Gemini still busy (503). Try again later.')
+                        else:
+                            watch.hashes.discard(hashlib.sha256(item).digest())
+                        desktop.show(label, 'Gemini still busy (503). Try again later.')
                     continue
                 answer = {400:'Check the key and screenshot format.', 401:'Check the Gemini key.',
                           403:'Check key permissions and Gemini access.',404:'Model unavailable.',
@@ -297,9 +395,11 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
             if not finish and reset_requested():
                 continue
             desktop.show(label + (' · stopped' if finish else ''), answer, stop=not finish)
-            if not demo and not mock and not desktop.stopped:
+            if typed:
+                inbox.reply(answer)
+            elif not demo and not mock and not desktop.stopped:
                 desktop.mirror_reply(answer)
-            if answered and not desktop.stopped:
+            if answered and not typed and not desktop.stopped:
                 watch.delete_answered()
             print('Processed',count,'of',limit,flush=True)
             if finish:
@@ -311,6 +411,8 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
     finally:
         history.clear()
         watch.close()
+        if inbox:
+            inbox.close()
 
 
 def check_key(key, attempt=0):
@@ -417,6 +519,7 @@ def clear_shots(folder):
 def run():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--chat', action='store_true', help='Type messages in the live StudySnap session')
     mode.add_argument('--reset', action='store_true', help='Clear conversation memory in the active session')
     mode.add_argument('--clear', action='store_true', help='Permanently delete completed screenshot PNGs from StudyShots')
     mode.add_argument('--demo',action='store_true',help='No requests to Gemini')
@@ -433,6 +536,8 @@ def run():
     if state.is_symlink() or state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
         sys.exit('StudySnap state directory must be private to this account.')
     key_path = state/'gemini.key'
+    if args.chat:
+        return chat()
     if args.reset:
         RESET.touch(mode=0o600, exist_ok=True)
         print('Reset requested. Wait for the conversation cleared notification before continuing.')
