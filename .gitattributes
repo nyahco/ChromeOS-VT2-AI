@@ -1,0 +1,4 @@
+*.sh text eol=lf
+snap text eol=lf
+snapclear text eol=lf
+chat text eol=lf
