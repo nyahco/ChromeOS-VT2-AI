@@ -23,11 +23,18 @@ with TemporaryDirectory() as tmp:
     os.link(other, folder / 'Screenshot hard.png')
     (folder / 'Screenshot partial.png').write_bytes(data[:-1])
     (folder / 'Screenshot dir.png').mkdir()
-    count, batch = study.clear_shots(folder)
-    assert count == 1 and (batch / shot.name).read_bytes() == data
-    assert len(list(folder.iterdir())) == 5 and study.clear_shots(folder) == (0, None)
-    shot.write_bytes(data)
-    assert study.clear_shots(folder)[1] != batch
+    assert study.clear_shots(folder) == (1, len(data))
+    assert not shot.exists() and not (folder.parent / 'StudySnap-Cleared').exists()
+    assert len(list(folder.iterdir())) == 5 and study.clear_shots(folder) == (0, 0)
+    assert other.read_bytes() == data
+    link = folder.parent / 'linked-folder'
+    link.symlink_to(folder)
+    try:
+        study.clear_shots(link)
+    except OSError:
+        pass
+    else:
+        raise AssertionError('Followed a symlinked folder')
 
 
 def exercise(results, limit, duration=60, stop=False):

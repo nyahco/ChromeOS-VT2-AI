@@ -41,7 +41,7 @@ Live mode sends **every new matching screenshot in StudyShots**, including full-
 - Old filenames, symbolic links, duplicates and PNGs over 4 MiB are excluded. Original screenshots remain in your folder. Review or remove them in Files when finished.
 - Native mode uses Gemini 3.5 Flash-Lite via HTTPS with a key in a header. Charges and Google data policies may apply. The program does not save answers. Keys entered during a normal launch are used only for that session. ChromeOS notifications may be seen by other people. The native client does not require pip.
 - The [Google API key guide](https://ai.google.dev/gemini-api/docs/api-key) explains credentials. Network access is needed for real responses.
-- Run `bash ~/snapclear` to move completed screenshot PNGs from StudyShots into dated folders under My files / StudySnap-Cleared. This keeps a recoverable copy and does not free disk space. Stop the session first to cancel pending retries. Restore only while stopped.
+- Run `bash ~/snapclear` to permanently delete completed screenshot PNGs from My files / StudyShots. This bypasses Trash and reports the number and total size of deleted files. Stop the session first if you want to cancel pending retries.
 - HTTP 503 triggers two retries after 3 and 6 seconds. Each screenshot attempt counts toward the original session limit. After repeated 503s the watcher accepts new captures, including a retake of the failed shot. Other provider errors stop the session. If the initial model check still fails after retries, start again later.
 
 ## Verification

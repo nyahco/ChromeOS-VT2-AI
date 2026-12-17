@@ -282,12 +282,12 @@ def prompt_key():
 
 
 def clear_shots(folder):
-    """Move completed screenshots into a fresh, recoverable batch."""
+    """Permanently delete completed screenshot PNGs in the inbox only."""
     try:
         src = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     except FileNotFoundError:
-        return 0, None
-    count, batch = 0, None
+        return 0, 0
+    count, size = 0, 0
     try:
         for name in os.listdir(src):
             if not SHOT_NAME.fullmatch(name):
@@ -304,36 +304,33 @@ def clear_shots(folder):
                     image.seek(-len(IEND), os.SEEK_END)
                     if image.read() != IEND:
                         continue
-                if batch is None:
-                    archive = folder.parent / 'StudySnap-Cleared'
-                    archive.mkdir(mode=0o700, exist_ok=True)
-                    parent = archive.lstat()
-                    if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != os.getuid():
-                        raise RuntimeError('Unsafe archive folder.')
-                    batch = Path(tempfile.mkdtemp(prefix=time.strftime('%Y%m%d-%H%M%S-'), dir=archive))
-                if fingerprint(os.stat(name, dir_fd=src, follow_symlinks=False)) != fingerprint(st):
+                    if fingerprint(os.fstat(image.fileno())) != fingerprint(st):
+                        continue
+                current = os.stat(name, dir_fd=src, follow_symlinks=False)
+                if current.st_nlink != 1 or current.st_ctime_ns != st.st_ctime_ns or fingerprint(current) != fingerprint(st):
                     continue
-                os.rename(name, batch / name, src_dir_fd=src)
+                os.unlink(name, dir_fd=src)
                 count += 1
+                size += st.st_size
             except FileNotFoundError:
                 continue
     finally:
         os.close(src)
-    return count, batch
+    return count, size
 
 
 def run():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--clear', action='store_true', help='Move completed screenshots to My files / StudySnap-Cleared')
+    mode.add_argument('--clear', action='store_true', help='Permanently delete completed screenshot PNGs from StudyShots')
     mode.add_argument('--demo',action='store_true',help='No requests to Gemini')
     mode.add_argument('--save-key',action='store_true',help='Validate and save the key without starting a session')
     mode.add_argument('--forget-key',action='store_true',help='Remove the saved key for future sessions')
     args = parser.parse_args()
     os.umask(0o077)
     if args.clear:
-        count, batch = clear_shots(FOLDER)
-        print(f'Moved {count} screenshot(s) to {batch}' if count else 'No completed screenshots to move.')
+        count, size = clear_shots(FOLDER)
+        print(f'Deleted {count} screenshot(s) totaling {size / 1048576:.2f} MiB.')
         return
     state = Path.home()/'.local/state/studysnap'
     state.mkdir(parents=True,exist_ok=True)
