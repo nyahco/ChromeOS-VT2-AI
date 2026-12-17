@@ -16,7 +16,7 @@ bash ~/snap --demo
 1. Sign in to the intended ChromeOS account. Start the demo in VT-2. Return to the desktop with Ctrl + Alt + Back.
 2. In Screen Capture settings, choose **Select folder → My files → StudyShots** if allowed. This changes the save destination for all future screenshots until you change it back.
 3. Press Ctrl + Shift + Show windows, choose partial capture and drag around a practice question. Look for a demo notification. Press **Stop session** before starting a live session.
-4. For live use, run `bash ~/snap` in VT-2. Enter an authorized Gemini API key at the hidden prompt, then type `START`. A blank key runs the demo. The session also accepts GEMINI_API_KEY from the terminal environment. Avoid putting keys into shell history, chat or Git. The Windows shortcut provided separately works on the configured home network via SSH. Leave that window open if using SSH.
+4. For live use, run `bash ~/snap` in VT-2. Enter an authorized Gemini API key at the hidden prompt, then type `START`. The launcher checks model access before enabling uploads. A blank key prompts again. Use the explicit demo option to skip Gemini. The session also accepts GEMINI_API_KEY from the terminal environment. Avoid putting keys into shell history, chat or Git. The Windows shortcut provided separately works on the configured home network via SSH. Leave that window open if using SSH.
 5. Return to the desktop. New screenshots in StudyShots automatically go to Gemini. The notification gives the answer first and a short explanation. Expand it to see more. The model can make mistakes.
 
 ## Scope and privacy
@@ -68,4 +68,3 @@ The extension folder is an alternative to the Python helper. It runs independent
 On an approved installation, open the toolbar button on a permitted HTTP or HTTPS page. Drag over a practice question in the preview. Enter an authorized Gemini API key in the popup and choose **Explain selection**. Leave the popup open until the response arrives. Use **Forget key** to remove the session key. Closing the popup discards the preview and answer.
 
 The activeTab permission allows a visible-tab snapshot after a user gesture. The extension holds that snapshot locally in popup memory. Only the selected PNG crop and a study prompt are included in the Gemini request. The storage permission keeps the key in Chrome session storage. The only server permission is for generativelanguage.googleapis.com. There is no background worker, automatic capture, extension telemetry, notification permission or remote control. Use only on material you can share. Gemini requests may incur charges. The API key is accessible to the local extension runtime. Do not use sensitive credentials on a device you do not trust.
-

@@ -164,6 +164,28 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
         watch.close()
 
 
+def check_key(key):
+    if not key or not key.isascii() or not key.isprintable() or ' ' in key:
+        return 'No usable key received. Paste again.'
+    request = urllib.request.Request(
+        'https://generativelanguage.googleapis.com/v1beta/models/' + MODEL,
+        headers={'x-goog-api-key': key})
+    try:
+        with urllib.request.build_opener(NoRedirect()).open(request, timeout=12) as response:
+            info = json.load(response)
+        if not isinstance(info, dict) or info.get('name') != 'models/' + MODEL:
+            return 'Unexpected model response.'
+    except urllib.error.HTTPError as e:
+        return 'Model lookup HTTP ' + str(e.code) + '. ' + {
+            400:'Check the key and try again.', 401:'Authentication failed.',
+            403:'Access denied. Check key restrictions and permissions.',
+            404:'Model unavailable. This does not prove the key is wrong.',
+            429:'Rate limited. Wait before retrying.'}.get(e.code, 'Google could not verify model access.')
+    except (OSError, ValueError):
+        return 'Network error or unexpected response. Key unverified.'
+    return ''
+
+
 def run():
     parser = argparse.ArgumentParser()
     parser.add_argument('--demo',action='store_true',help='No requests to Gemini')
@@ -184,14 +206,24 @@ def run():
             print('will automatically go to Google Gemini, including full-screen captures.')
             print('Use only permitted material. Charges may apply. Ctrl+C to cancel.')
             key = os.getenv('GEMINI_API_KEY','').strip()
-            if not key:
-                with warnings.catch_warnings():
-                    warnings.simplefilter('error',getpass.GetPassWarning)
-                    key = getpass.getpass('Gemini API key (hidden, blank for demo): ').strip()
-            if key and (not key.isascii() or not key.isprintable() or ' ' in key):
-                sys.exit('Invalid key format.')
-            if key and input('Type START to enable automatic uploads: ').strip() != 'START':
+            def status(message):
+                (state/'key-status').write_text(str(os.getpid())+' '+message)
+                print(message,flush=True)
+            while True:
+                if not key:
+                    status('Waiting for key. No screenshots sent.')
+                    with warnings.catch_warnings():
+                        warnings.simplefilter('error',getpass.GetPassWarning)
+                        key = getpass.getpass('Paste Gemini API key (hidden) and press Enter: ').strip()
+                error = check_key(key)
+                if not error:
+                    break
+                print(error, flush=True)
+                key = ''
+            status('Key accepted for model lookup. No screenshots sent yet.')
+            if input('Type START to enable automatic uploads: ').strip() != 'START':
                 sys.exit('Cancelled.')
+            status('Live mode selected.')
         from desktop import Desktop
         desktop = Desktop()
         try:
