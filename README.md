@@ -19,6 +19,14 @@ bash ~/snap --demo
 4. For live use, run `bash ~/snap` in VT-2. Type `START` after the saved key is validated. Without a saved key you can enter one for a single session. The launcher checks model access before enabling uploads. A blank key prompts again. Use the explicit demo option to skip Gemini. The session also accepts GEMINI_API_KEY from the terminal environment. Avoid putting keys into shell history, chat or Git. The Windows shortcut provided separately works on the configured home network via SSH. Leave that window open if using SSH.
 5. Return to the desktop. New screenshots in StudyShots automatically go to Gemini. The notification gives the answer first and a short explanation. Expand it to see more. The model can make mistakes.
 
+## Sign-in prompt on the configured Chromebook
+
+The optional `studysnap.conf` job is specific to this ChromeOS developer image. It runs as chronos after ChromeOS starts a user session, with no elevated privileges for Python. It requires both an opt-in marker and a saved key in the current profile. The installed job is separate from the SSH server. A ChromeOS update can replace the system job.
+
+After signing in, choose **Start session** on the StudySnap notification. The helper waits up to 15 minutes. Dismissing the prompt leaves uploads off. Only pressing the start button triggers key validation and starts watching for new captures. Manual use through `bash ~/snap` remains available. The helper stops with the ChromeOS UI.
+
+Run `unlink ~/.local/state/studysnap/login-enabled` to turn off future prompts for this profile, or `touch ~/.local/state/studysnap/login-enabled` to turn them back on. These commands do not interrupt an active session. Stop that separately with **Stop session**. The optional prompt also requires login.py alongside the other native files. The offline checks in test_login.py exercise the prompt logic.
+
 ## Remember a key
 
 Run `bash ~/snap --save-key` once, or use the separate Windows key setup launcher. Paste an authorized key only into the hidden terminal prompt. The helper validates it with Google before saving it, outside the repository, in `~/.local/state/studysnap/gemini.key` with permissions 0600. The key relies on the profile filesystem for encryption at rest. Programs running as the same user or root can read it while signed in. The GEMINI_API_KEY environment variable takes precedence.

@@ -65,6 +65,7 @@ class Desktop:
         reg = self.send(self.d, 1, c.byref(c.c_byte.in_dll(self.lib, 'wl_registry_interface')), 1, 0, P())
         self.notifications = {}
         self.stopped = False
+        self.start_requested = False
         found = []
 
         @c.CFUNCTYPE(None, P, P, U, S, U)
@@ -82,7 +83,12 @@ class Desktop:
 
         @c.CFUNCTYPE(None, P, P, c.c_int32)
         def clicked(data, note, index):
-            if self.notifications.get(note) and index == 0:
+            if index != 0:
+                return
+            action = self.notifications.get(note)
+            if action == 'start':
+                self.start_requested = True
+            elif action == 'stop':
                 self.stopped = True
 
         self.callbacks = (add, remove, closed, clicked)
@@ -102,20 +108,30 @@ class Desktop:
         if self.rt(self.d) < 0:
             raise RuntimeError('Desktop connection ended.')
 
-    def show(self, title, text, stop=True):
+    def show(self, title, text, stop=True, *, start=False):
         # At most one session card. Closing the popup is distinct from pressing Stop.
         for n in list(self.notifications):
             self.send(n, 1, None, 1, 0)
         self.sync()
-        buf = c.create_string_buffer(b'Stop session')
-        buttons = Array(c.sizeof(buf), c.sizeof(buf), c.addressof(buf)) if stop else Array()
+        buf = c.create_string_buffer(b'Start session' if start else b'Stop session')
+        buttons = Array(c.sizeof(buf), c.sizeof(buf), c.addressof(buf)) if stop or start else Array()
         n = self.send(self.shell, 0, c.byref(NOTE), 1, 0, P(),
                       S(clean(title, 56).encode()), S(clean(text, 250).encode()),
                       S(b'StudySnap'), S(secrets.token_hex(12).encode()), c.byref(buttons))
         if not n or self.listen(n, self.note_events, None) < 0:
             raise RuntimeError('Could not create notification.')
-        self.notifications[n] = stop
+        self.notifications[n] = 'start' if start else ('stop' if stop else None)
         self.sync()
+
+    def offer_start(self, minutes, limit, timeout=900):
+        self.start_requested = False
+        self.show('StudySnap · Ready',
+                  f'Send new StudyShots screenshots to Gemini for up to {minutes} min or {limit} requests. Charges may apply.',
+                  stop=False, start=True)
+        deadline = time.monotonic() + timeout
+        while self.notifications and not self.start_requested and time.monotonic() < deadline:
+            self.wait(.25)
+        return self.start_requested
 
     def wait(self, seconds):
         end = time.monotonic() + seconds
