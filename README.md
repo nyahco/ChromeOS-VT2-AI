@@ -1,6 +1,12 @@
 # StudySnap for ChromeOS
 
-StudySnap lets you capture a practice question on a Chromebook and get the answer in a native ChromeOS desktop notification—no browser extension, background web server, pip packages, or remote PC required.
+![StudySnap](assets/main.jpg)
+
+![ChromeOS](https://img.shields.io/badge/ChromeOS-Dev%20Mode-4285F4?logo=googlechrome&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini-3.5%20Flash--Lite-8E75B2?logo=googlegemini&logoColor=white)
+
+> Capture a practice question on a Chromebook and get the answer in a native ChromeOS desktop notification—no browser extension, background web server, pip packages, or remote PC required.
 
 ## How it works
 
