@@ -20,6 +20,8 @@ import warnings
 FOLDER = Path.home() / 'MyFiles' / 'StudyShots'
 MAX_SIZE = 4 * 1024 * 1024
 MAX_REQUESTS = 80
+RETRY_DELAYS = (3, 6)
+SHOT_NAME = re.compile(r'Screenshot[ _-][^/]*\.png', re.IGNORECASE)
 DURATION = 120 * 60
 MODEL = 'gemini-3.5-flash-lite'
 PROMPT = ('Read the question in the image. Return only the final answer in plain text, '
@@ -97,7 +99,7 @@ class NewScreenshots:
             raise RuntimeError('Capture folder changed. Session stopped.')
         names = set(os.listdir(self.fd)) - self.seen
         for name in sorted(names):
-            if not re.fullmatch(r'Screenshot[ _-][^/]*\.png', name, re.IGNORECASE):
+            if not SHOT_NAME.fullmatch(name):
                 continue
             try:
                 st = os.stat(name, dir_fd=self.fd, follow_symlinks=False)
@@ -144,14 +146,19 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
     watch = NewScreenshots(folder)
     end = time.monotonic() + duration
     count = 0
+    pending = None
+    retries = 0
     try:
         desktop.show(label, intro)
         print(intro, 'Ctrl+C ends the session.', flush=True)
         while time.monotonic() < end and count < limit:
-            desktop.wait(.65)
+            if pending is None:
+                desktop.wait(.65)
+                retries = 0
             if desktop.stopped or time.monotonic() >= end:
                 break
-            item = watch.poll()
+            item = watch.poll() if pending is None else pending
+            pending = None
             if item is None:
                 continue
             if isinstance(item, str):
@@ -170,6 +177,21 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
                 else:
                     answer = generate(item,key)
             except urllib.error.HTTPError as e:
+                if e.code == 503 and not finish:
+                    desktop.sync()
+                    remaining = end - time.monotonic()
+                    if desktop.stopped or remaining <= 0:
+                        break
+                    if retries < len(RETRY_DELAYS):
+                        delay = RETRY_DELAYS[retries]
+                        retries += 1
+                        pending = item
+                        desktop.show(label, f'Gemini busy (503). Retrying in {delay}s.')
+                        desktop.wait(min(delay, remaining))
+                    else:
+                        watch.hashes.discard(hashlib.sha256(item).digest())
+                        desktop.show(label, 'Gemini still busy (503). Watching for new screenshots. Retake to try again.')
+                    continue
                 answer = {400:'Check the key and screenshot format.', 401:'Check the Gemini key.',
                           403:'Check key permissions and Gemini access.',404:'Model unavailable.',
                           429:'Check API quota and rate limits.'}.get(e.code,'Request failed.')
@@ -196,7 +218,7 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
         watch.close()
 
 
-def check_key(key):
+def check_key(key, attempt=0):
     if not key or not key.isascii() or not key.isprintable() or ' ' in key:
         return 'No usable key received. Paste again.'
     request = urllib.request.Request(
@@ -208,6 +230,11 @@ def check_key(key):
         if not isinstance(info, dict) or info.get('name') != 'models/' + MODEL:
             return 'Unexpected model response.'
     except urllib.error.HTTPError as e:
+        if e.code == 503:
+            if attempt < len(RETRY_DELAYS):
+                time.sleep(RETRY_DELAYS[attempt])
+                return check_key(key, attempt + 1)
+            return 'Gemini busy (503). Try starting again later.'
         return 'Model lookup HTTP ' + str(e.code) + '. ' + {
             400:'Check the key and try again.', 401:'Authentication failed.',
             403:'Access denied. Check key restrictions and permissions.',
@@ -254,14 +281,60 @@ def prompt_key():
         return getpass.getpass('Paste Gemini API key (hidden) and press Enter: ').strip()
 
 
+def clear_shots(folder):
+    """Move completed screenshots into a fresh, recoverable batch."""
+    try:
+        src = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return 0, None
+    count, batch = 0, None
+    try:
+        for name in os.listdir(src):
+            if not SHOT_NAME.fullmatch(name):
+                continue
+            try:
+                st = os.stat(name, dir_fd=src, follow_symlinks=False)
+                if (not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid()
+                        or st.st_nlink != 1 or st.st_size < len(PNG) + len(IEND)):
+                    continue
+                with os.fdopen(os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                                       dir_fd=src), 'rb') as image:
+                    if image.read(len(PNG)) != PNG:
+                        continue
+                    image.seek(-len(IEND), os.SEEK_END)
+                    if image.read() != IEND:
+                        continue
+                if batch is None:
+                    archive = folder.parent / 'StudySnap-Cleared'
+                    archive.mkdir(mode=0o700, exist_ok=True)
+                    parent = archive.lstat()
+                    if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != os.getuid():
+                        raise RuntimeError('Unsafe archive folder.')
+                    batch = Path(tempfile.mkdtemp(prefix=time.strftime('%Y%m%d-%H%M%S-'), dir=archive))
+                if fingerprint(os.stat(name, dir_fd=src, follow_symlinks=False)) != fingerprint(st):
+                    continue
+                os.rename(name, batch / name, src_dir_fd=src)
+                count += 1
+            except FileNotFoundError:
+                continue
+    finally:
+        os.close(src)
+    return count, batch
+
+
 def run():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--clear', action='store_true', help='Move completed screenshots to My files / StudySnap-Cleared')
     mode.add_argument('--demo',action='store_true',help='No requests to Gemini')
     mode.add_argument('--save-key',action='store_true',help='Validate and save the key without starting a session')
     mode.add_argument('--forget-key',action='store_true',help='Remove the saved key for future sessions')
     args = parser.parse_args()
     os.umask(0o077)
+    if args.clear:
+        count, batch = clear_shots(FOLDER)
+        print(f'Moved {count} screenshot(s) to {batch}' if count else 'No completed screenshots to move.')
+        return
     state = Path.home()/'.local/state/studysnap'
     state.mkdir(parents=True,exist_ok=True)
     if state.is_symlink() or state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
@@ -277,6 +350,8 @@ def run():
         while True:
             key = prompt_key()
             error = check_key(key)
+            if error.startswith('Gemini busy'):
+                sys.exit(error)
             if error:
                 print(error)
                 continue
@@ -312,6 +387,8 @@ def run():
                 error = check_key(key)
                 if not error:
                     break
+                if error.startswith('Gemini busy'):
+                    sys.exit(error)
                 print(error, flush=True)
                 key = ''
             status('Key accepted for model lookup. No screenshots sent yet.')
