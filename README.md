@@ -23,7 +23,7 @@ bash ~/snap --demo
 
 Live mode sends **every new matching screenshot in StudyShots**, including full-screen shots. Never capture credentials, private or restricted materials during a live session. For a different save destination or language, check the filename filter in study.py before use. The current filter expects English names beginning with Screenshot followed by a space, dash or underscore, and ending in .png.
 
-- The session stops after 30 minutes or 20 requests. Tap **Stop session** on an active card or press Ctrl+C in the terminal. Dismissing a card does not stop the watcher. A request already transmitted cannot be recalled. No automatic restarts.
+- The session stops after 2 hours or 80 requests. Tap **Stop session** on an active card or press Ctrl+C in the terminal. Dismissing a card does not stop the watcher. A request already transmitted cannot be recalled. No automatic restarts.
 - Old filenames, symbolic links, duplicates and PNGs over 4 MiB are excluded. Original screenshots remain in your folder. Review or remove them in Files when finished.
 - Native mode uses Gemini 3.5 Flash-Lite via HTTPS with a key in a header. Charges and Google data policies may apply. The program keeps the key in memory for this session and does not save answers. ChromeOS notifications may be seen by other people. The native client does not require pip.
 - The [Google API key guide](https://ai.google.dev/gemini-api/docs/api-key) explains credentials. A provider error stops the session without retries. Network access is needed for real responses.

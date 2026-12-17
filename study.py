@@ -17,8 +17,8 @@ import warnings
 
 FOLDER = Path.home() / 'MyFiles' / 'StudyShots'
 MAX_SIZE = 4 * 1024 * 1024
-MAX_REQUESTS = 20
-DURATION = 30 * 60
+MAX_REQUESTS = 80
+DURATION = 120 * 60
 MODEL = 'gemini-3.5-flash-lite'
 PROMPT = ('Read the practice question in this image and answer in the question’s language. '
           'Give the direct answer first, then one short reasoning step. Plain text, '
@@ -108,7 +108,7 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
     demo = not key
     label = 'StudySnap · demo' if demo else 'StudySnap · Gemini'
     intro = ('No uploads. Take a partial screenshot into StudyShots.' if demo else
-             'Auto-send ON for new screenshots in StudyShots. 30 min or 20 requests. Tap Stop session to end.')
+             f'Auto-send ON for new screenshots in StudyShots. {duration//60} min or {limit} requests. Tap Stop session to end.')
     watch = NewScreenshots(folder)
     end = time.monotonic() + duration
     count = 0
@@ -202,7 +202,7 @@ def run():
         if not args.demo:
             if not sys.stdin.isatty():
                 sys.exit('Start in an interactive terminal.')
-            print('For 30 min or 20 requests, new Screenshot*.png captures in My files / StudyShots')
+            print(f'For {DURATION//60} min or {MAX_REQUESTS} requests, new Screenshot*.png captures in My files / StudyShots')
             print('will automatically go to Google Gemini, including full-screen captures.')
             print('Use only permitted material. Charges may apply. Ctrl+C to cancel.')
             key = os.getenv('GEMINI_API_KEY','').strip()
