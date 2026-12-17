@@ -78,6 +78,8 @@ def check_deletion(results, *, keep=True, changed=False, failed_ui=False, demo=F
                 shot.write_bytes(data)
                 return
             assert shot.read_bytes() == data
+            if results[-1] in study.GUIDANCE:
+                assert body == study.GUIDANCE[results[-1]]
             if changed:
                 shot.unlink()
                 shot.write_bytes(b'replacement')
@@ -101,6 +103,8 @@ check_deletion([busy(), 'B. Paris'], keep=False)
 check_deletion([busy()])
 check_deletion([study.NO_ANSWER])
 check_deletion(['Clearer crop needed.'])
+for code in study.GUIDANCE:
+    check_deletion([code])
 check_deletion(['ok'], changed=True)
 check_deletion(['ok'], failed_ui=True)
 check_deletion(['ok'], demo=True)

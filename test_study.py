@@ -63,7 +63,9 @@ def test_requests(folder):
             req=mock.call_args.args[0]
             assert req.get_header('X-goog-api-key')=='FAKE_KEY'
             assert req.host=='generativelanguage.googleapis.com'
-            assert base64.b64decode(json.loads(req.data)['contents'][0]['parts'][1]['inlineData']['data'])==sample
+            parts = json.loads(req.data)['contents'][0]['parts']
+            assert base64.b64decode(parts[0]['inlineData']['data']) == sample
+            assert parts[1]['text'] == study.PROMPT
             if isinstance(ui,Console): assert ui.messages[-1].startswith('Test passed')
         finally: ui.finish()
         ui=Console()
