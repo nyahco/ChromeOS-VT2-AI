@@ -5,7 +5,7 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('asse
  try{
  const p=ctx.pages()[0];
  await p.goto('chrome://extensions');
- const item=p.locator('extensions-item').filter({hasText:'StudySnap'});
+ const item=p.locator('extensions-item').filter({hasText:'ChromeOS-VT2-AI'});
  const id=await item.getAttribute('id',{timeout:5000});console.log('Loaded',id);
  const popup='chrome-extension://'+id+'/popup.html';
  await p.goto(popup);

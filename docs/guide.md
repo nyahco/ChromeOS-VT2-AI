@@ -1,14 +1,40 @@
-# StudySnap setup help
+# how to set it up
 
-[Back to the demos](../README.md)
+**back up your files first. turning Developer Mode on or off wipes local data.** only do this on a chromebook you have permission to use in Developer Mode.
 
-The animations illustrate a sample conversation. Actual notifications depend on your ChromeOS build, and Gemini can make mistakes.
+1. [enable Developer Mode](https://www.chromium.org/chromium-os/developer-library/guides/device/developer-mode/) if it’s off, then sign in to ChromeOS.
+2. press **Ctrl + Alt + Forward** (the top-row key where F2 would be) to open VT-2.
+3. log in as `chronos`. run `whoami` if you want to check.
 
-## First run
+run this without sudo. if you already [downloaded the zip](https://github.com/nyahco/ChromeOS-VT2-AI/archive/refs/heads/main.zip), unzip it and run `bash install.sh` inside the folder.
 
-Use an authorized ChromeOS host shell while signed in. The native app needs Bash, Python 3.11+, libwayland-client and the Exo notification interface at `/run/chrome/wayland-0`. The quick install also uses curl and tar. The ZIP option works without those tools. No pip packages, extension or server setup required.
+```bash
+dir=$(mktemp -d) &&
+curl -fL https://github.com/nyahco/ChromeOS-VT2-AI/archive/refs/heads/main.tar.gz -o "$dir/snap.tgz" &&
+tar -xzf "$dir/snap.tgz" -C "$dir" &&
+bash "$dir/ChromeOS-VT2-AI-main/install.sh"
+```
 
-If you already have the repo, run `bash install.sh` from the repo folder. Stop any old session before updating. The installer leaves your saved keys alone. It does not enable a background job.
+the installer uses Python 3.11+ if it works. otherwise it downloads a [standalone Python](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215) for ChromeOS-VT2-AI and checks its SHA-256 hash. this needs x86_64 or arm64, internet, curl, tar, gzip, sha256sum and a writable `/usr/local`. allow about 150 MB free.
+
+press **Ctrl + Alt + Back** to return to ChromeOS. set your screenshot folder to **My files → StudyShots**. run this in VT-2, switch back and take a screenshot.
+
+```bash
+bash ~/snap --demo
+```
+
+if you get a notification, tap **Stop session**. get a [Gemini key](https://aistudio.google.com/apikey) and run this.
+
+```bash
+bash ~/snap
+```
+
+paste your key when it asks. you won't see it while you type.
+
+before you type `START`, know that Gemini gets every new screenshot that matches the file filter in StudyShots, even full-screen ones. it also gets up to five previous turns. ChromeOS-VT2-AI permanently deletes the original after posting an answer. only send what you're allowed to share. Gemini may charge for requests.
+
+<details>
+<summary>commands and troubleshooting</summary>
 
 | What happened | What to try |
 | --- | --- |
@@ -36,6 +62,8 @@ If you already have the repo, run `bash install.sh` from the repo folder. Stop a
 - Sessions end at 2 hours or 80 requests. Live mode sends new PNGs starting with `Screenshot` followed by a space, dash or underscore, plus messages you type in chat. Never capture credentials or restricted content.
 - Gemini receives up to five previous turns per request (8 MiB history limit). Even after an answered file is deleted, its session copy can be resent. Failed, partial and demo captures may stay on disk.
 - Reset clears local context after the confirmation appears. It cannot recall a sent request or erase notifications, terminal output or provider records. The app keeps no answer log. Other people may see the screen.
-- Keys are stored in plain text with owner-only permissions in `~/.local/state/studysnap`. Processes running as your user or root can read them and use the local chat socket. A fallback can receive your context and incur charges if the primary key is rejected. Keep keys out of code, chat and Git.
+- Keys are stored in plain text with owner-only permissions in `~/.local/state/chromeos-vt2-ai`. Processes running as your user or root can read them and use the local chat socket. A fallback can receive your context and incur charges if the primary key is rejected. Keep keys out of code, chat and Git.
 
 [Older browser experiments](prototypes.md)
+
+</details>

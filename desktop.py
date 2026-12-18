@@ -60,7 +60,7 @@ class Desktop:
                 if not stat.S_ISCHR(info.st_mode) or info.st_uid != os.getuid() or not os.isatty(fd):
                     return False
                 safe = ''.join(ch if ch.isprintable() or ch == '\n' else ' ' for ch in text[:2048])
-                message = ('\n[StudySnap] ' + safe.strip() + '\n').encode('utf-8')
+                message = ('\n[ChromeOS-VT2-AI] ' + safe.strip() + '\n').encode('utf-8')
                 return os.write(fd, message) == len(message)
             finally:
                 os.close(fd)
@@ -144,7 +144,7 @@ class Desktop:
         buttons = Array(c.sizeof(buf), c.sizeof(buf), c.addressof(buf)) if actions else Array()
         n = self.send(self.shell, 0, c.byref(NOTE), 1, 0, P(),
                       S(clean(title, 56).encode()), S(clean(text, 250).encode()),
-                      S(b'StudySnap'), S(secrets.token_hex(12).encode()), c.byref(buttons))
+                      S(b'ChromeOS-VT2-AI'), S(secrets.token_hex(12).encode()), c.byref(buttons))
         if not n or self.listen(n, self.note_events, None) < 0:
             raise RuntimeError('Could not create notification.')
         self.notifications[n] = actions
@@ -152,7 +152,7 @@ class Desktop:
 
     def offer_start(self, minutes, limit, timeout=900):
         self.start_requested = False
-        self.show('StudySnap · Ready',
+        self.show('ChromeOS-VT2-AI · Ready',
                   f'Send new StudyShots plus up to 5 earlier screenshots and replies to Gemini for {minutes} min or {limit} requests. Charges may apply.',
                   stop=False, start=True)
         deadline = time.monotonic() + timeout

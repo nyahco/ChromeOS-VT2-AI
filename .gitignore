@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 *.png
+!assets/chromeos-vt2-ai-demo.png
 *.pem
 .env*
 *.log

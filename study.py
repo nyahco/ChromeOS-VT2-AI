@@ -23,7 +23,13 @@ MAX_SIZE = 4 * 1024 * 1024
 MAX_REQUESTS = 80
 HISTORY_LIMIT = 5
 HISTORY_BYTES = 8 * 1024 * 1024
-RESET = Path.home() / '.local/state/studysnap/reset-chat'
+def state_dir():
+    root = Path.home() / '.local/state'
+    current, legacy = root / 'chromeos-vt2-ai', root / 'studysnap'
+    return legacy if not current.exists() and legacy.is_dir() else current
+
+
+RESET = state_dir() / 'reset-chat'
 CHAT = RESET.with_name('chat.sock')
 RETRY_DELAYS = (3, 6)
 SHOT_NAME = re.compile(r'Screenshot[ _-][^/]*\.png', re.IGNORECASE)
@@ -114,7 +120,7 @@ class Inbox:
 
 def chat():
     if not sys.stdin.isatty() or not CHAT.is_socket():
-        sys.exit('Start a live StudySnap session first, then run bash ~/chat in VT-2.')
+        sys.exit('Start a live ChromeOS-VT2-AI session first, then run bash ~/chat in VT-2.')
     print('Enter sends to Gemini with recent screenshots and replies. /reset clears memory. /exit leaves chat.')
     while True:
         line = input('You> ').strip()
@@ -132,7 +138,7 @@ def chat():
             reply = peer.recv(16384).decode()
         if not reply:
             return
-        print('StudySnap>', ''.join(c if c.isprintable() or c == '\n' else ' ' for c in reply))
+        print('ChromeOS-VT2-AI>', ''.join(c if c.isprintable() or c == '\n' else ' ' for c in reply))
 
 
 def remember(history, image, reply):
@@ -298,7 +304,7 @@ def select_key(key, fallback, validate):
 
 def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock=None, fallback=''):
     demo = not key
-    label = 'StudySnap · demo' if demo else 'StudySnap · Gemini'
+    label = 'ChromeOS-VT2-AI · demo' if demo else 'ChromeOS-VT2-AI · Gemini'
     intro = ('No uploads. Take a partial screenshot into StudyShots.' if demo else
              f'New StudyShots go to Gemini with up to 5 prior screenshots and replies. Originals deleted after answers. {duration//60} min or {limit} requests.')
     history = []
@@ -382,7 +388,7 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
                 if fallback and fallback != key and not finish and rejected_key(e):
                     key, fallback = fallback, ''
                     pending = item
-                    label = 'StudySnap · fallback'
+                    label = 'ChromeOS-VT2-AI · fallback'
                     desktop.show(label, 'Primary key rejected. Retrying with the saved fallback.')
                     continue
                 if e.code == 503 and not finish:
@@ -431,7 +437,7 @@ def session(folder, desktop, key, *, duration=DURATION, limit=MAX_REQUESTS, mock
                 desktop.wait(8)
                 return
         if not desktop.stopped:
-            desktop.show('StudySnap · stopped','Session ended. No further screenshots will be sent.',stop=False)
+            desktop.show('ChromeOS-VT2-AI · stopped','Session ended. No further screenshots will be sent.',stop=False)
             desktop.wait(3)
     finally:
         history.clear()
@@ -546,7 +552,7 @@ def clear_shots(folder):
 def run():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--chat', action='store_true', help='Type messages in the live StudySnap session')
+    mode.add_argument('--chat', action='store_true', help='Type messages in the live ChromeOS-VT2-AI session')
     mode.add_argument('--reset', action='store_true', help='Clear conversation memory in the active session')
     mode.add_argument('--clear', action='store_true', help='Permanently delete completed screenshot PNGs from StudyShots')
     mode.add_argument('--demo',action='store_true',help='No requests to Gemini')
@@ -560,10 +566,10 @@ def run():
         count, size = clear_shots(FOLDER)
         print(f'Deleted {count} screenshot(s) totaling {size / 1048576:.2f} MiB.')
         return
-    state = Path.home()/'.local/state/studysnap'
+    state = state_dir()
     state.mkdir(parents=True,exist_ok=True)
     if state.is_symlink() or state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
-        sys.exit('StudySnap state directory must be private to this account.')
+        sys.exit('ChromeOS-VT2-AI state directory must be private to this account.')
     key_path = state/'gemini.key'
     backup_path = state/'fallback.key'
     if args.save_fallback or args.forget_fallback:
@@ -598,7 +604,7 @@ def run():
         try:
             fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            sys.exit('Another StudySnap session is already running.')
+            sys.exit('Another ChromeOS-VT2-AI session is already running.')
         key = ''
         fallback = ''
         if not args.demo:
@@ -606,7 +612,7 @@ def run():
                 sys.exit('Start in an interactive terminal.')
             print(f'For {DURATION//60} min or {MAX_REQUESTS} requests, new Screenshot*.png captures in My files / StudyShots')
             print('will automatically go to Google Gemini, including full-screen captures.')
-            print('StudySnap permanently deletes the original after posting an answer.')
+            print('ChromeOS-VT2-AI permanently deletes the original after posting an answer.')
             print('Up to 5 earlier screenshots and replies are resent to Gemini. Use bash ~/snap --reset to forget them.')
             print('Use only permitted material. Charges may apply. Ctrl+C to cancel.')
             key = os.getenv('GEMINI_API_KEY','').strip()
@@ -652,4 +658,4 @@ if __name__ == '__main__':
     except (KeyboardInterrupt, EOFError):
         print('Stopped.')
     except (OSError, RuntimeError, getpass.GetPassWarning) as e:
-        sys.exit('StudySnap stopped: ' + str(e))
+        sys.exit('ChromeOS-VT2-AI stopped: ' + str(e))

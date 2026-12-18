@@ -4,13 +4,13 @@ import os
 import time
 from pathlib import Path
 
-from study import DURATION, MAX_REQUESTS, FOLDER, read_saved, check_key, select_key, session
+from study import DURATION, MAX_REQUESTS, FOLDER, read_saved, check_key, select_key, session, state_dir
 
 
 def offer(ui, state):
     def report(text):
         print(text, flush=True)
-        ui.show('StudySnap', text, stop=False)
+        ui.show('ChromeOS-VT2-AI', text, stop=False)
         ui.wait(6)
 
     with (state/'session.lock').open('a') as lock:
@@ -37,7 +37,7 @@ def offer(ui, state):
         if not key:
             report('No saved key. Use the key setup launcher.')
             return
-        ui.show('StudySnap', 'Checking Gemini access…')
+        ui.show('ChromeOS-VT2-AI', 'Checking Gemini access…')
         primary = key
         fallback = read_saved(state/'fallback.key')
         key, error = select_key(primary, fallback, check_key)
@@ -61,7 +61,7 @@ def main():
     if os.geteuid() == 0:
         raise SystemExit('Use the signed-in account.')
     os.umask(0o077)
-    state = Path.home()/'.local/state/studysnap'
+    state = state_dir()
     if (not (state/'login-enabled').is_file() or not (state/'gemini.key').is_file()
             or state.is_symlink() or state.stat().st_uid != os.getuid()
             or state.stat().st_mode & 0o077):

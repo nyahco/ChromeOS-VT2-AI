@@ -35,10 +35,10 @@ types=(P*6)(c.addressof(note))
 shell=Interface(b'zcr_notification_shell_v1',1,1,(Msg*1)(Msg(b'create_notification',b'nssssa',c.addressof(types))),0,None)
 proxy=send(reg,0,c.byref(shell),1,0,U(found[0][0]),S(shell.name),U(1),P())
 if not proxy or rt(d)<0: sys.exit("Bind failed")
-title=sys.argv[1].encode() if len(sys.argv)>1 else b'StudySnap test'
+title=sys.argv[1].encode() if len(sys.argv)>1 else b'ChromeOS-VT2-AI test'
 body=sys.argv[2].encode() if len(sys.argv)>2 else b'Native ChromeOS notification from Python. No browser tab needed.'
 arr=Array()
-n=send(proxy,0,c.byref(note),1,0,P(),S(title),S(body),S(b'StudySnap'),S(os.urandom(10).hex().encode()),c.byref(arr))
+n=send(proxy,0,c.byref(note),1,0,P(),S(title),S(body),S(b'ChromeOS-VT2-AI'),S(os.urandom(10).hex().encode()),c.byref(arr))
 if not n: sys.exit('Cannot create notification')
 @c.CFUNCTYPE(None,P,P,c.c_int)
 def closed(*args): print('closed',args[-1],flush=True)

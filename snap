@@ -2,5 +2,11 @@
 set -eu
 umask 077
 export LD_LIBRARY_PATH="/usr/local/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-cd "$HOME/.local/share/studysnap"
-exec python3 -B study.py "$@"
+app="$HOME/.local/share/chromeos-vt2-ai"
+[[ -d "$app" ]] || app="$HOME/.local/share/studysnap"
+cd "$app"
+python=python3
+if [[ -f python-path ]]; then
+  read -r python < python-path
+fi
+exec "$python" -B study.py "$@"

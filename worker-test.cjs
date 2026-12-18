@@ -17,7 +17,7 @@ async function fire(name,action){
 }
 (async()=>{
   await fire('push');
-  assert.equal(alerts.at(-1).title,'StudySnap connected');
+  assert.equal(alerts.at(-1).title,'ChromeOS-VT2-AI connected');
   shot={name:'practice.png',id:'test-id'};
   await fire('push');
   await fire('notificationclick','cancel');

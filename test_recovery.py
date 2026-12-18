@@ -24,7 +24,7 @@ with TemporaryDirectory() as tmp:
     (folder / 'Screenshot partial.png').write_bytes(data[:-1])
     (folder / 'Screenshot dir.png').mkdir()
     assert study.clear_shots(folder) == (1, len(data))
-    assert not shot.exists() and not (folder.parent / 'StudySnap-Cleared').exists()
+    assert not shot.exists() and not (folder.parent / 'ChromeOS-VT2-AI-Cleared').exists()
     assert len(list(folder.iterdir())) == 5 and study.clear_shots(folder) == (0, 0)
     assert other.read_bytes() == data
     link = folder.parent / 'linked-folder'

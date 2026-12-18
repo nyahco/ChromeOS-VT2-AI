@@ -6,7 +6,7 @@ from unittest.mock import patch
 import study
 
 with TemporaryDirectory() as home, patch.dict(os.environ, {'HOME':home, 'GEMINI_API_KEY':''}):
-    path = Path.home()/'.local/state/studysnap/gemini.key'
+    path = Path.home()/'.local/state/chromeos-vt2-ai/gemini.key'
     assert not study.read_saved(path)
     with patch('sys.argv',['study','--save-key']), patch.object(study,'check_key',return_value=''):
         for value in ('first-test-key','replacement-test-key'):

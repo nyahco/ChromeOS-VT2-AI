@@ -1,10 +1,12 @@
-"""StudySnap. No screenshots are transmitted without a notification action."""
+"""ChromeOS-VT2-AI. No screenshots are transmitted without a notification action."""
 import base64, hashlib, http.server, json, os, re, secrets, ssl, subprocess
 import threading, time, urllib.request, urllib.parse, urllib.error
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-STATE = Path.home()/'.local/state/studysnap'
+STATE = Path.home()/'.local/state/chromeos-vt2-ai'
+if not STATE.exists() and STATE.with_name('studysnap').is_dir():
+    STATE = STATE.with_name('studysnap')
 INBOX = Path.home()/'MyFiles/StudyShots'
 HOST = '127.0.0.1:8765'
 ORIGIN = 'http://' + HOST
@@ -33,7 +35,7 @@ def jwt(audience):
     def enc(obj):
         return b64(json.dumps(obj,separators=(',',':')).encode())
     msg = enc(dict(typ='JWT',alg='ES256'))+'.'+enc(dict(aud=audience,exp=int(time.time())+900,
-        sub=os.getenv('VAPID_CONTACT','mailto:studysnap@localhost.invalid')))
+        sub=os.getenv('VAPID_CONTACT','mailto:chromeos-vt2-ai@localhost.invalid')))
     sig = openssl('dgst','-sha256','-sign',str(STATE/'vapid.pem'),data=msg.encode())
     # OpenSSL outputs DER INTEGERs. ES256 uses two fixed-width 32-byte integers.
     raw = b''

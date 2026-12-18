@@ -21,7 +21,7 @@ The helper watches only new or changed .png files directly inside ~/MyFiles/Stud
 
 **Tapping the notification body or Explain sends the crop to Gemini** if a key is configured. Dismiss to skip. One request can incur API charges. Only share material you have permission to send. Notifications may be visible on screen or in notification history. Original files remain in the folder and use storage. No automatic deletion. Other programs with local access may interact with the loopback service. Use on a trusted device.
 
-The signing key and subscription endpoint live under ~/.local/state/studysnap with owner-only access. The browser can revoke notifications in site settings. For a deployment, set VAPID_CONTACT to a real mailto URI. The built-in placeholder is for testing.
+The signing key and subscription endpoint live under ~/.local/state/chromeos-vt2-ai with owner-only access. The browser can revoke notifications in site settings. For a deployment, set VAPID_CONTACT to a real mailto URI. The built-in placeholder is for testing.
 
 ## Checks
 
